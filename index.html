@@ -1,264 +1,3446 @@
+
 <!DOCTYPE html>
+<!-- Copyright (c) 2026 masb.dk/en/ | HTML & Web Audio DSP Engine by Mask.dk -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ravel - Scarbo (Schmitt Music Mural Player)</title>
+  <title>Maurice Ravel — Scarbo | Schmitt Music Mural Interactive Player</title>
+  <meta name="description" content="Zero-dependency single-file Web Audio concert grand synthesizer and 3-stave visualizer for Maurice Ravel's Scarbo from the Schmitt Music Mural in Minneapolis." />
+  <meta name="author" content="Mask.dk" />
+  <meta name="copyright" content="Copyright © 2026 masb.dk/en/" />
+  <meta property="og:title" content="Maurice Ravel — Scarbo | Schmitt Music Mural Player" />
+  <meta property="og:description" content="Play the 5-story Schmitt Music Mural in your browser with a procedural Web Audio concert grand engine, 3-stave waterfall, 88-key piano, and MIDI import/export." />
   <style>
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #121216;
-      color: #f0f0f5;
+    :root {
+      --bg-0: #090b10;
+      --bg-1: #10141e;
+      --bg-2: #171d2b;
+      --bg-3: #20283b;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-0: #f4f6fb;
+      --text-1: #a4b0c6;
+      --text-2: #6d7890;
+
+      /* 3-Stave Signature Palette */
+      --stave-0: #f59e0b; /* Bass Pedal — Warm Amber */
+      --stave-0-dim: rgba(245, 158, 11, 0.18);
+      --stave-1: #06b6d4; /* Middle Arpeggios — Electric Cyan */
+      --stave-1-dim: rgba(6, 182, 212, 0.18);
+      --stave-2: #a855f7; /* Treble Melody — Vivid Violet */
+      --stave-2-dim: rgba(168, 85, 247, 0.20);
+
+      --accent: #38bdf8;
+      --danger: #ef4444;
+      --success: #10b981;
+      --gold: #fbbf24;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-serif: Georgia, "Times New Roman", serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 50% -10%, #171e30 0%, var(--bg-0) 62%);
+      color: var(--text-0);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .app {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 14px 16px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: rgba(16, 20, 30, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(168, 85, 247, 0.25));
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-text h1 em {
+      font-family: var(--font-serif);
+      font-style: italic;
+      color: var(--gold);
+      font-weight: 600;
+    }
+
+    .brand-sub {
+      font-size: 0.78rem;
+      color: var(--text-1);
+      margin-top: 2px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text-1);
+      text-transform: uppercase;
+    }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-2);
+      color: var(--text-0);
+      border-radius: var(--radius-sm);
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s, box-shadow 0.15s;
+      user-select: none;
+    }
+
+    button:hover {
+      background: var(--bg-3);
+      border-color: var(--border-strong);
+    }
+
+    button:active { transform: translateY(1px); }
+
+    button.primary {
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      border-color: rgba(255, 255, 255, 0.2);
+      box-shadow: 0 4px 16px rgba(124, 58, 237, 0.35);
+    }
+
+    button.primary:hover {
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    }
+
+    button.active-toggle {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #7dd3fc;
+    }
+
+    button.hidden { display: none; }
+
+    /* Main Stage */
+    .stage-card {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Telemetry HUD */
+    .hud-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(9, 11, 16, 0.72);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .section-badge {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-0);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-desc {
+      font-size: 0.76rem;
+      color: var(--text-1);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 400px;
+    }
+
+    .easter-egg {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      background: rgba(251, 191, 36, 0.15);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      color: var(--gold);
+      opacity: 0;
+      transform: scale(0.92);
+      transition: opacity 0.25s, transform 0.25s;
+      pointer-events: none;
+    }
+
+    .easter-egg.visible {
+      opacity: 1;
+      transform: scale(1);
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.28);
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .metric-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-1);
+    }
+
+    .metric-chip strong {
+      color: var(--text-0);
+      font-weight: 700;
+    }
+
+    .dynamic-mark {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-weight: 700;
+      font-size: 0.92rem;
+      min-width: 34px;
+      text-align: center;
+      color: var(--gold);
+    }
+
+    .beat-dots {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .beat-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.18);
+      transition: background 0.08s, transform 0.08s;
+    }
+
+    .beat-dot.on {
+      background: var(--stave-1);
+      transform: scale(1.3);
+      box-shadow: 0 0 8px var(--stave-1);
+    }
+
+    .pedal-lamp {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #334155;
+      transition: background 0.1s, box-shadow 0.1s;
+    }
+
+    .pedal-lamp.on {
+      background: var(--stave-0);
+      box-shadow: 0 0 10px var(--stave-0);
+    }
+
+    .voice-bar {
+      width: 42px;
+      height: 6px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .voice-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--stave-1), var(--stave-2), var(--stave-0));
+      transition: width 0.08s linear;
+    }
+
+    #fftCanvas {
+      width: 118px;
+      height: 26px;
+      border-radius: 6px;
+      background: #07090d;
+      border: 1px solid var(--border);
+      display: block;
+    }
+
+    /* Visualizers */
+    .canvas-stack {
+      position: relative;
+      width: 100%;
+      background: #07090e;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #waterfallCanvas {
+      display: block;
+      width: 100%;
+      height: 290px;
+      cursor: crosshair;
+    }
+
+    #pianoCanvas {
+      display: block;
+      width: 100%;
+      height: 112px;
+      border-top: 2px solid rgba(255, 255, 255, 0.14);
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .play-overlay {
+      position: absolute;
+      inset: 0 0 112px 0;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      min-height: 100vh;
-      margin: 0;
-      padding: 20px;
+      gap: 10px;
+      background: radial-gradient(circle at center, rgba(16, 20, 30, 0.55), rgba(7, 9, 14, 0.78));
+      transition: opacity 0.25s;
+      pointer-events: auto;
     }
-    .card {
-      background: #1c1c24;
-      border: 1px solid #2e2e3a;
-      border-radius: 12px;
-      padding: 24px 32px;
-      max-width: 520px;
-      width: 100%;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-      text-align: center;
+
+    .play-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
     }
-    h1 { margin: 0 0 6px; font-size: 1.4rem; }
-    p { margin: 0 0 20px; color: #a0a0b5; font-size: 0.9rem; }
-    .controls {
-      display: flex;
-      gap: 12px;
-      justify-content: center;
-      margin-bottom: 20px;
-    }
-    button {
-      background: #6c5ce7;
-      color: white;
-      border: none;
-      border-radius: 8px;
-      padding: 10px 22px;
+
+    .hero-play-btn {
+      padding: 14px 28px;
       font-size: 1rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.2s;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #f59e0b, #a855f7);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #fff;
+      box-shadow: 0 10px 35px rgba(168, 85, 247, 0.45);
     }
-    button:hover { background: #5a4ad1; }
-    button.stop { background: #d63031; }
-    button.stop:hover { background: #b82526; }
-    .tempo-control {
+
+    .hero-play-btn:hover {
+      background: linear-gradient(135deg, #fbbf24, #c084fc);
+      transform: translateY(-1px);
+    }
+
+    .overlay-hint {
+      font-size: 0.78rem;
+      color: var(--text-1);
+      text-align: center;
+      max-width: 480px;
+      padding: 0 16px;
+    }
+
+    /* Timeline & Sections */
+    .timeline-panel {
+      padding: 12px 14px 14px;
+      background: rgba(16, 20, 30, 0.92);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .scrubber-row {
       display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 10px;
-      margin-bottom: 20px;
-      font-size: 0.9rem;
-      color: #ccc;
+      gap: 12px;
     }
-    #nowPlaying {
-      font-family: monospace;
-      font-size: 1.1rem;
-      color: #00cec9;
-      min-height: 1.5em;
-      margin-bottom: 12px;
+
+    .time-label {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-1);
+      min-width: 104px;
+      text-align: center;
     }
-    canvas {
-      width: 100%;
-      height: 80px;
-      background: #121216;
+
+    .scrubber-wrap {
+      position: relative;
+      flex: 1;
+      height: 30px;
+      background: #0a0d14;
+      border: 1px solid var(--border);
       border-radius: 8px;
-      border: 1px solid #2e2e3a;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    #timelineCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .section-chips {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 6px;
+    }
+
+    .section-chip {
+      padding: 6px 9px;
+      border-radius: 7px;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .section-chip:hover {
+      background: var(--bg-3);
+      border-color: var(--border-strong);
+    }
+
+    .section-chip.active {
+      background: rgba(168, 85, 247, 0.16);
+      border-color: rgba(168, 85, 247, 0.65);
+    }
+
+    .section-chip .chip-title {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text-0);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .section-chip .chip-meta {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      color: var(--text-2);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Control Deck */
+    .deck {
+      display: grid;
+      grid-template-columns: 1.1fr 1.25fr 1.55fr;
+      gap: 12px;
+    }
+
+    .panel {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .transport-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .ab-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .ab-row button {
+      padding: 5px 9px;
+      font-size: 0.74rem;
+    }
+
+    .kbd-hint-row {
+      font-size: 0.74rem;
+      color: var(--text-2);
+      line-height: 1.45;
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      color: var(--text-0);
+      background: var(--bg-3);
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+    }
+
+    /* 3-Stave Mixer */
+    .stave-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .stave-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+    }
+
+    .stave-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .stave-swatch {
+      width: 10px;
+      height: 24px;
+      border-radius: 99px;
+      flex-shrink: 0;
+    }
+
+    .stave-name {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-0);
+    }
+
+    .stave-sub {
+      font-size: 0.69rem;
+      color: var(--text-2);
+    }
+
+    .stave-btns {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .mini-btn {
+      padding: 4px 8px;
+      font-size: 0.72rem;
+      font-family: var(--font-mono);
+      min-width: 28px;
+      justify-content: center;
+    }
+
+    .mini-btn.muted {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(239, 68, 68, 0.6);
+      color: #fca5a5;
+    }
+
+    .mini-btn.soloed {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(245, 158, 11, 0.65);
+      color: #fcd34d;
+    }
+
+    /* Sliders */
+    .sliders-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 14px;
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-1);
+    }
+
+    .slider-head span:last-child {
+      font-family: var(--font-mono);
+      color: var(--text-0);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg-3);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #fff;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #fff;
+    }
+
+    /* Footer */
+    .footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: rgba(16, 20, 30, 0.7);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 0.78rem;
+      color: var(--text-1);
+    }
+
+    .footer strong { color: var(--text-0); }
+
+    /* Drop Overlay */
+    .drop-zone {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 11, 16, 0.86);
+      backdrop-filter: blur(8px);
+      z-index: 900;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .drop-zone.active { display: flex; }
+
+    .drop-box {
+      border: 2px dashed var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+      border-radius: 18px;
+      padding: 40px 56px;
+      text-align: center;
+      max-width: 520px;
+    }
+
+    .drop-box h2 { margin: 0 0 8px; font-size: 1.35rem; }
+    .drop-box p { margin: 0; color: var(--text-1); font-size: 0.9rem; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 12, 0.78);
+      backdrop-filter: blur(6px);
+      z-index: 950;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--bg-1);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      max-width: 680px;
+      width: 100%;
+      max-height: 86vh;
+      overflow-y: auto;
+      padding: 22px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 1.2rem;
+    }
+
+    .modal h3 {
+      margin: 16px 0 6px;
+      font-size: 0.92rem;
+      color: var(--gold);
+    }
+
+    .modal p, .modal li {
+      font-size: 0.85rem;
+      line-height: 1.55;
+      color: var(--text-1);
+    }
+
+    .modal ul {
+      margin: 6px 0;
+      padding-left: 18px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--bg-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text-0);
+      padding: 10px 14px;
+      border-radius: 9px;
+      font-size: 0.82rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+      z-index: 980;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 1040px) {
+      .deck { grid-template-columns: 1fr 1fr; }
+      .deck .panel:last-child { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 700px) {
+      .deck { grid-template-columns: 1fr; }
+      #waterfallCanvas { height: 220px; }
+      #pianoCanvas { height: 88px; }
+      .play-overlay { inset: 0 0 88px 0; }
+      .sliders-grid { grid-template-columns: 1fr; }
+      .section-desc { display: none; }
     }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>Maurice Ravel — <em>Scarbo</em></h1>
-    <p>From <em>Gaspard de la nuit</em> (Schmitt Music Mural, Minneapolis)</p>
+  <div class="app">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="url(#gradIcon)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <defs>
+              <linearGradient id="gradIcon" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f59e0b" />
+                <stop offset="50%" stop-color="#06b6d4" />
+                <stop offset="100%" stop-color="#a855f7" />
+              </linearGradient>
+            </defs>
+            <path d="M9 18V5l12-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="18" cy="16" r="3"></circle>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>
+            <span id="pieceTitle">Maurice Ravel — <em>Scarbo</em></span>
+            <span class="pill" id="sourceBadge">Mural 3-Stave Score</span>
+          </h1>
+          <div class="brand-sub">
+            <span>Schmitt Music Mural · 96 S 10th St, Minneapolis</span>
+            <span>·</span>
+            <span>G♯ Minor · 3/8 · Zero-Dependency Web Audio DSP</span>
+          </div>
+        </div>
+      </div>
 
-    <div class="controls">
-      <button id="playBtn">Play</button>
-      <button id="stopBtn" class="stop">Stop</button>
-    </div>
+      <div class="top-actions">
+        <input type="file" id="midiFileInput" accept=".mid,.midi" style="display:none" />
+        <button id="importMidiBtn" title="Load any Standard MIDI File (.mid) into the concert grand engine">
+          Import .mid
+        </button>
+        <button id="exportMidiBtn" title="Download the current 3-stave score as a Standard MIDI File (.mid)">
+          Export .mid
+        </button>
+        <button id="resetMuralBtn" class="hidden" title="Return to the built-in Schmitt Music Mural arrangement">
+          Reset Mural
+        </button>
+        <button id="aboutBtn" title="History of the Schmitt Music Mural, DSP specs & keyboard shortcuts">
+          About Mural
+        </button>
+      </div>
+    </header>
 
-    <div class="tempo-control">
-      <label for="tempo">Speed:</label>
-      <input type="range" id="tempo" min="0.6" max="1.6" step="0.1" value="1.0" />
-      <span id="tempoVal">1.0x</span>
-    </div>
+    <!-- Main Stage -->
+    <main class="stage-card">
+      <!-- Live Telemetry HUD -->
+      <div class="hud-bar">
+        <div class="hud-left">
+          <div class="section-badge">
+            <span id="hudSectionTitle">I. Shadow Tremolo</span>
+          </div>
+          <span class="section-desc" id="hudSectionDesc">Brooding low G♯1–A1 tremolos and darting goblin motifs</span>
+          <span class="easter-egg" id="schmittitoBanner" title="On the real Minneapolis mural, Ravel's 'subito' marking was playfully altered to 'schmittito'">
+            ★ Mural Easter Egg: "schmittito" (subito)
+          </span>
+        </div>
 
-    <div id="nowPlaying">Press Play to start</div>
-    <canvas id="visualizer" width="460" height="80"></canvas>
+        <div class="hud-right">
+          <div class="metric-chip" title="Dynamic marking">
+            <span>DYN</span>
+            <span class="dynamic-mark" id="hudDynamic">ppp</span>
+          </div>
+          <div class="metric-chip" title="Measure and 3/8 beat counter">
+            <strong id="hudMeasure">M. 01</strong>
+            <div class="beat-dots" aria-label="3/8 beat indicator">
+              <span class="beat-dot" id="beat0"></span>
+              <span class="beat-dot" id="beat1"></span>
+              <span class="beat-dot" id="beat2"></span>
+            </div>
+          </div>
+          <div class="metric-chip" title="CC64 Damper Sustain Pedal state">
+            <span class="pedal-lamp" id="pedalLamp"></span>
+            <span>PEDAL</span>
+          </div>
+          <div class="metric-chip" title="Active polyphonic voices (48-voice pool with click-free stealing)">
+            <strong id="hudVoices">0/48</strong>
+            <div class="voice-bar"><div class="voice-bar-fill" id="voiceBarFill"></div></div>
+          </div>
+          <canvas id="fftCanvas" width="118" height="26" title="Live FFT audio spectrum"></canvas>
+        </div>
+      </div>
+
+      <!-- 3-Stave Falling Note Waterfall + 88-Key Concert Piano -->
+      <div class="canvas-stack" id="canvasStack">
+        <canvas id="waterfallCanvas"></canvas>
+        <canvas id="pianoCanvas" title="Click, drag, or use your keyboard to play the Concert Grand synth live"></canvas>
+
+        <div class="play-overlay" id="playOverlay">
+          <button class="hero-play-btn" id="heroPlayBtn">
+            ▶ Play the Schmitt Music Mural
+          </button>
+          <div class="overlay-hint">
+            Procedural 6-partial inharmonic Concert Grand · Lookahead hardware scheduler · Drop any <strong>.mid</strong> file to play it through this engine
+          </div>
+        </div>
+      </div>
+
+      <!-- Scrubber & Mural Section Navigation -->
+      <div class="timeline-panel">
+        <div class="scrubber-row">
+          <div class="time-label" id="timeReadout">00:00.0 / 00:54.5</div>
+          <div class="scrubber-wrap" id="scrubberWrap" title="Click or drag to seek">
+            <canvas id="timelineCanvas"></canvas>
+          </div>
+        </div>
+        <div class="section-chips" id="sectionChips"></div>
+      </div>
+    </main>
+
+    <!-- Studio Control Deck -->
+    <section class="deck">
+      <!-- Transport & A/B Loop -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>Transport &amp; Practice</span>
+          <span id="liveNoteBadge" style="font-family:var(--font-mono);color:var(--accent);">Ready</span>
+        </div>
+        <div class="transport-row">
+          <button id="playPauseBtn" class="primary" style="min-width:96px;justify-content:center;">▶ Play</button>
+          <button id="stopBtn">■ Stop</button>
+          <button id="loopPieceBtn" title="Loop entire piece">↻ Loop</button>
+          <button id="livePedalBtn" title="Hold sustain pedal (or press Shift)">Pedal (Shift)</button>
+        </div>
+        <div class="ab-row">
+          <button id="setABtn" title="Set A/B loop start point at current playback time">Set A</button>
+          <button id="setBBtn" title="Set A/B loop end point at current playback time">Set B</button>
+          <button id="clearABBtn" title="Clear A/B practice loop">Clear A/B</button>
+          <span id="abStatus" style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-2);">A/B Off</span>
+        </div>
+        <div class="kbd-hint-row">
+          <kbd>Space</kbd> Play/Pause · <kbd>Z</kbd>–<kbd>M</kbd> &amp; <kbd>Q</kbd>–<kbd>P</kbd> Live Piano · <kbd>[</kbd><kbd>]</kbd> Octave (<span id="octaveReadout">C4</span>) · <kbd>Shift</kbd> Sustain
+        </div>
+      </div>
+
+      <!-- 3-Stave Mixer -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>3-Stave Architecture Mixer</span>
+          <span id="noteCountLabel" style="font-family:var(--font-mono);">0 notes</span>
+        </div>
+        <div class="stave-list">
+          <div class="stave-row">
+            <div class="stave-info">
+              <span class="stave-swatch" style="background:var(--stave-0);"></span>
+              <div>
+                <div class="stave-name">Stave I · Bass Pedal</div>
+                <div class="stave-sub">Low tremolos &amp; harmonic pillars</div>
+              </div>
+            </div>
+            <div class="stave-btns">
+              <button class="mini-btn" data-stave-mute="0" title="Mute Stave I">M</button>
+              <button class="mini-btn" data-stave-solo="0" title="Solo Stave I">S</button>
+            </div>
+          </div>
+
+          <div class="stave-row">
+            <div class="stave-info">
+              <span class="stave-swatch" style="background:var(--stave-1);"></span>
+              <div>
+                <div class="stave-name">Stave II · Middle Arpeggios</div>
+                <div class="stave-sub">Shimmering 32nd-note inner waves</div>
+              </div>
+            </div>
+            <div class="stave-btns">
+              <button class="mini-btn" data-stave-mute="1" title="Mute Stave II">M</button>
+              <button class="mini-btn" data-stave-solo="1" title="Solo Stave II">S</button>
+            </div>
+          </div>
+
+          <div class="stave-row">
+            <div class="stave-info">
+              <span class="stave-swatch" style="background:var(--stave-2);"></span>
+              <div>
+                <div class="stave-name">Stave III · Treble Melody</div>
+                <div class="stave-sub">Goblin motifs &amp; repeated-note bursts</div>
+              </div>
+            </div>
+            <div class="stave-btns">
+              <button class="mini-btn" data-stave-mute="2" title="Mute Stave III">M</button>
+              <button class="mini-btn" data-stave-solo="2" title="Solo Stave III">S</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DSP Audio Engine Controls -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>Concert Grand DSP Engine</span>
+          <span style="font-family:var(--font-mono);color:var(--success);">48-Voice · Hall IR</span>
+        </div>
+        <div class="sliders-grid">
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="tempoSlider">Tempo Scale (Pitch-Locked)</label>
+              <span id="tempoVal">1.00x</span>
+            </div>
+            <input type="range" id="tempoSlider" min="0.40" max="1.50" step="0.05" value="1.00" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="reverbSlider">Concert Hall Reverb</label>
+              <span id="reverbVal">34%</span>
+            </div>
+            <input type="range" id="reverbSlider" min="0" max="100" step="1" value="34" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="brightSlider">Hammer Bite &amp; Brightness</label>
+              <span id="brightVal">68%</span>
+            </div>
+            <input type="range" id="brightSlider" min="15" max="100" step="1" value="68" />
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="volSlider">Master Volume</label>
+              <span id="volVal">82%</span>
+            </div>
+            <input type="range" id="volSlider" min="0" max="100" step="1" value="82" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer with Copyright -->
+    <footer class="footer">
+      <div>
+        HTML &amp; Web Audio DSP Engine by <strong>Mask.dk</strong> ·
+        Copyright &copy; 2026 <a href="https://masb.dk/en/" target="_blank" rel="noopener noreferrer"><strong>masb.dk/en/</strong></a>
+      </div>
+      <div>
+        Maurice Ravel — <em>Gaspard de la nuit</em>, III. <em>Scarbo</em> (1908, Public Domain) · Inspired by the 1973 Schmitt Music Mural, Minneapolis
+      </div>
+    </footer>
   </div>
 
-  <script>
-    let audioCtx = null;
-    let isPlaying = false;
-    let timeouts = [];
+  <!-- Drag & Drop MIDI Overlay -->
+  <div class="drop-zone" id="dropZone">
+    <div class="drop-box">
+      <h2>Drop a Standard MIDI File (.mid)</h2>
+      <p>The built-in binary SMF parser will automatically map tempo, CC64 sustain pedal, and 3 staves directly into the Concert Grand synth.</p>
+    </div>
+  </div>
 
-    // Convert musical note (e.g., "G#3", "D#5") to frequency in Hz
-    function noteToFreq(note) {
-      const notes = {
-        'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3,
-        'E': 4, 'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8,
-        'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11
-      };
-      const match = note.match(/^([A-G][#b]?)(\d)$/);
-      if (!match) return 440;
-      const semitone = notes[match[1]];
-      const octave = parseInt(match[2], 10);
-      const midi = (octave + 1) * 12 + semitone;
+  <!-- About Modal -->
+  <div class="modal-backdrop" id="aboutModal" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="aboutTitle">The Schmitt Music Mural &amp; Audio Engine</h2>
+        <button id="closeAboutBtn">✕ Close</button>
+      </div>
+
+      <p>
+        Painted in 1973 on the five-story brick wall at <strong>96 South 10th Street in Minneapolis</strong>, the Schmitt Music Mural reproduces an excerpt from <strong>Maurice Ravel’s <em>Gaspard de la nuit</em> (1908), Movement III: <em>Scarbo</em></strong>—notorious as one of the most technically demanding solo piano works in the repertoire.
+      </p>
+
+      <h3>Why Three Staves?</h3>
+      <p>
+        Ravel frequently expands piano notation from two staves to <strong>three staves</strong> to visually separate deep sustained bass pedals (<em>Amber</em>), shimmering middle-register 32nd-note arpeggios (<em>Cyan</em>), and piercing high-register goblin motifs (<em>Violet</em>). Use the <strong>3-Stave Mixer</strong> to Solo or Mute any layer in real time.
+      </p>
+
+      <h3>The "Schmittito" Easter Egg</h3>
+      <p>
+        If you inspect the real Minneapolis wall closely, the artists playfully replaced Ravel’s dynamic marking <em>subito</em> ("suddenly") with <strong>"schmittito"</strong> in honor of Schmitt Music. Jump to <strong>Section III</strong> to hear the sudden <em>sffz → pp</em> drop highlighted in the HUD.
+      </p>
+
+      <h3>Inside This Zero-Dependency Single HTML File</h3>
+      <ul>
+        <li><strong>Procedural Concert Grand DSP:</strong> Stretched-partial additive synthesis following piano string inharmonicity (<em>f<sub>n</sub> = n·f<sub>0</sub>·√(1 + B·n²)</em>), unison trichord detuning, velocity-scaled felt hammer noise transients, register-dependent decay, and undamped top-octave strings.</li>
+        <li><strong>Hardware Lookahead Scheduler:</strong> Schedules events 100 ms ahead directly onto <code>audioCtx.currentTime</code> every 25 ms so rapid 32nd-note runs never drift under UI load.</li>
+        <li><strong>CC64 Damper State Machine &amp; 48-Voice Pool:</strong> Tracks held vs. sustained strings with click-free oldest-voice stealing, stereo key panning, a procedurally generated 2.4 s concert-hall convolution reverb, and a master limiter.</li>
+        <li><strong>Native Binary MIDI Engine:</strong> Export the built-in 3-stave score as a multi-track <code>.mid</code> file, or drag-and-drop any archival IMSLP/MuseScore <em>Scarbo</em> <code>.mid</code> file directly onto the page.</li>
+      </ul>
+
+      <h3>Live Keyboard Shortcuts</h3>
+      <ul>
+        <li><kbd>Space</kbd> — Play / Pause playback</li>
+        <li><kbd>Z</kbd>–<kbd>M</kbd> (white) &amp; <kbd>S D G H J</kbd> (black) — Lower live piano octave</li>
+        <li><kbd>Q</kbd>–<kbd>P</kbd> (white) &amp; <kbd>2 3 5 6 7 9 0</kbd> (black) — Upper live piano octave</li>
+        <li><kbd>[</kbd> / <kbd>]</kbd> — Shift keyboard octave down / up</li>
+        <li><kbd>Shift</kbd> — Hold live sustain pedal (CC64)</li>
+      </ul>
+
+      <h3>Credits &amp; Copyright</h3>
+      <p>
+        Engine &amp; single-file HTML architecture by <strong>Mask.dk</strong>.<br />
+        Copyright &copy; 2026 <a href="https://masb.dk/en/" target="_blank" rel="noopener noreferrer"><strong>masb.dk/en/</strong></a>. All rights reserved for the web application, synthesis engine, and arrangement. Original 1908 composition by Maurice Ravel is in the public domain.
+      </p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* =========================================================================
+       1. CONSTANTS, PITCH & 88-KEY GEOMETRY UTILITIES
+    ========================================================================= */
+    const MIN_MIDI = 21;  // A0
+    const MAX_MIDI = 108; // C8
+    const TOTAL_WHITE_KEYS = 52;
+    const STAVE_COLORS = ['#f59e0b', '#06b6d4', '#a855f7'];
+    const STAVE_GLOWS  = ['rgba(245,158,11,0.55)', 'rgba(6,182,212,0.55)', 'rgba(168,85,247,0.6)'];
+    const NOTE_NAMES   = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const IS_BLACK_PC  = [false, true, false, true, false, false, true, false, true, false, true, false];
+
+    function isBlackKey(midi) {
+      return IS_BLACK_PC[midi % 12];
+    }
+
+    function midiToFreq(midi) {
       return 440 * Math.pow(2, (midi - 69) / 12);
     }
 
-    // Synthesize a percussive piano-like note using Web Audio API
-    function playPianoNote(note, duration, volume = 0.25) {
-      if (!audioCtx) return;
-      const now = audioCtx.currentTime;
-      const freq = noteToFreq(note);
-
-      // Fundamental + 2nd harmonic for richer piano timbre
-      const osc1 = audioCtx.createOscillator();
-      const osc2 = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      const filter = audioCtx.createBiquadFilter();
-
-      osc1.type = 'triangle';
-      osc1.frequency.setValueAtTime(freq, now);
-
-      osc2.type = 'sine';
-      osc2.frequency.setValueAtTime(freq * 2, now);
-
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(Math.min(freq * 6, 6000), now);
-      filter.frequency.exponentialRampToValueAtTime(Math.max(freq * 1.5, 400), now + duration);
-
-      // Fast percussive attack, exponential decay
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(volume, now + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-      osc1.connect(filter);
-      osc2.connect(filter);
-      filter.connect(gain);
-      gain.connect(audioCtx.destination);
-
-      osc1.start(now);
-      osc2.start(now);
-      osc1.stop(now + duration + 0.05);
-      osc2.stop(now + duration + 0.05);
-
-      drawPulse(note, freq);
+    function midiToName(midi) {
+      const oct = Math.floor(midi / 12) - 1;
+      return NOTE_NAMES[midi % 12] + oct;
     }
 
-    // Simple visual feedback on canvas
-    const canvas = document.getElementById('visualizer');
-    const ctx = canvas.getContext('2d');
-    function drawPulse(note, freq) {
-      ctx.fillStyle = 'rgba(18, 18, 22, 0.35)';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      const x = Math.min(Math.max(((Math.log2(freq / 55)) / 6) * canvas.width, 10), canvas.width - 10);
-      ctx.fillStyle = '#00cec9';
-      ctx.fillRect(x - 4, 15, 8, 50);
+    function noteNameToMidi(name) {
+      const map = {
+        'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3,
+        'E': 4, 'Fb': 4, 'E#': 5, 'F': 5, 'F#': 6, 'Gb': 6,
+        'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10,
+        'B': 11, 'Cb': 11, 'B#': 12
+      };
+      const m = /^([A-G](?:#|b)?)(-?\d)$/.exec(name.trim());
+      if (!m) throw new Error('Invalid note name: ' + name);
+      return (parseInt(m[2], 10) + 1) * 12 + map[m[1]];
     }
 
-    // Excerpt inspired by Ravel's "Scarbo" (G# minor / B major, 3/8 scurrying motifs)
-    // Format: { time (sec), notes: [...], dur (sec), vol (0-1), label }
-    const score = [
-      // 1. Eerie low bass rumble (Scarbo lurking in the shadows)
-      { t: 0.0,  notes: ['G#1', 'G#2'], dur: 1.4, vol: 0.30, label: 'Low Bass Pedal (G#1)' },
-      { t: 0.8,  notes: ['A1'],         dur: 0.6, vol: 0.20, label: 'Chromatic Rumble (A1)' },
-      { t: 1.3,  notes: ['G#1'],        dur: 1.2, vol: 0.30, label: 'Low Bass Pedal (G#1)' },
+    // Precompute normalized [0..1] horizontal geometry for all 88 keys
+    // Shared identically by Waterfall Canvas and Piano Canvas for exact pixel alignment
+    const KEY_GEO = new Map();
+    (() => {
+      let whiteIdx = 0;
+      const whiteW = 1 / TOTAL_WHITE_KEYS;
+      const blackW = whiteW * 0.62;
+      const blackOffsetRatio = { 1: 0.68, 3: 0.78, 6: 0.66, 8: 0.72, 10: 0.78 };
 
-      // 2. Signature darting minor-second motif (D# - E - D#)
-      { t: 1.8,  notes: ['D#4'],        dur: 0.15, vol: 0.22, label: 'Goblin Motif (D#4)' },
-      { t: 1.95, notes: ['E4'],         dur: 0.15, vol: 0.25, label: 'Goblin Motif (E4)' },
-      { t: 2.1,  notes: ['D#4'],        dur: 0.45, vol: 0.22, label: 'Goblin Motif (D#4)' },
-
-      // 3. Rapid repeated-note staccato burst (G#4)
-      { t: 2.7,  notes: ['G#4'],        dur: 0.10, vol: 0.20, label: 'Repeated Notes (G#4)' },
-      { t: 2.82, notes: ['G#4'],        dur: 0.10, vol: 0.22, label: 'Repeated Notes (G#4)' },
-      { t: 2.94, notes: ['G#4'],        dur: 0.10, vol: 0.25, label: 'Repeated Notes (G#4)' },
-      { t: 3.06, notes: ['A4'],         dur: 0.12, vol: 0.28, label: 'Accent (A4)' },
-      { t: 3.18, notes: ['G#4'],        dur: 0.35, vol: 0.22, label: 'Resolve (G#4)' },
-
-      // 4. Sweeping chromatic/diminished 32nd-note arpeggio up the keyboard
-      { t: 3.6,  notes: ['G#2', 'D#3'], dur: 0.4,  vol: 0.28, label: 'Arpeggio Sweep' },
-      { t: 3.72, notes: ['B3'],         dur: 0.2,  vol: 0.22, label: 'Arpeggio Sweep (B3)' },
-      { t: 3.82, notes: ['D#4'],        dur: 0.2,  vol: 0.24, label: 'Arpeggio Sweep (D#4)' },
-      { t: 3.92, notes: ['F#4'],        dur: 0.2,  vol: 0.26, label: 'Arpeggio Sweep (F#4)' },
-      { t: 4.02, notes: ['A4'],         dur: 0.2,  vol: 0.28, label: 'Arpeggio Sweep (A4)' },
-      { t: 4.12, notes: ['C5'],         dur: 0.2,  vol: 0.30, label: 'Arpeggio Sweep (C5)' },
-      { t: 4.22, notes: ['D#5'],        dur: 0.25, vol: 0.32, label: 'Arpeggio Peak (D#5)' },
-      { t: 4.35, notes: ['E5', 'G#5'],  dur: 0.6,  vol: 0.35, label: 'Dissonant Climax (E5 + G#5)' },
-
-      // 5. Frantic descending scurrying figure
-      { t: 5.0,  notes: ['D#5'],        dur: 0.12, vol: 0.26, label: 'Scurrying Descent' },
-      { t: 5.12, notes: ['C#5'],        dur: 0.12, vol: 0.24, label: 'Scurrying Descent' },
-      { t: 5.24, notes: ['B4'],         dur: 0.12, vol: 0.22, label: 'Scurrying Descent' },
-      { t: 5.36, notes: ['A#4'],        dur: 0.12, vol: 0.22, label: 'Scurrying Descent' },
-      { t: 5.48, notes: ['G#4'],        dur: 0.12, vol: 0.24, label: 'Scurrying Descent' },
-      { t: 5.60, notes: ['F##4'],       dur: 0.12, vol: 0.24, label: 'Scurrying Descent (G4)' },
-      { t: 5.72, notes: ['G#4'],        dur: 0.12, vol: 0.26, label: 'Scurrying Descent' },
-      { t: 5.84, notes: ['D#4'],        dur: 0.35, vol: 0.28, label: 'Scurrying Descent' },
-
-      // 6. Dramatic final chord (G# minor with added tension)
-      { t: 6.3,  notes: ['G#1', 'G#2', 'D#3', 'G#3', 'B3', 'D#4', 'G#4'], dur: 2.0, vol: 0.32, label: 'Final G# Minor Chord' }
-    ];
-
-    // Fix F##4 enharmonic to G4 for our parser
-    score.forEach(step => {
-      step.notes = step.notes.map(n => n === 'F##4' ? 'G4' : n);
-    });
-
-    function stopMusic() {
-      isPlaying = false;
-      timeouts.forEach(clearTimeout);
-      timeouts = [];
-      document.getElementById('nowPlaying').textContent = 'Stopped';
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-    }
-
-    function playMusic() {
-      stopMusic();
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      for (let midi = MIN_MIDI; midi <= MAX_MIDI; midi++) {
+        const pc = midi % 12;
+        if (!IS_BLACK_PC[pc]) {
+          KEY_GEO.set(midi, {
+            midi,
+            black: false,
+            x: whiteIdx * whiteW,
+            w: whiteW,
+            cx: (whiteIdx + 0.5) * whiteW
+          });
+          whiteIdx++;
+        } else {
+          const prevWhiteX = (whiteIdx - 1) * whiteW;
+          const x = prevWhiteX + whiteW * (blackOffsetRatio[pc] || 0.72) - blackW * 0.5;
+          KEY_GEO.set(midi, {
+            midi,
+            black: true,
+            x,
+            w: blackW,
+            cx: x + blackW * 0.5
+          });
+        }
       }
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
+    })();
+
+    function clamp(v, lo, hi) {
+      return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, sec);
+      const mins = Math.floor(s / 60);
+      const rem = s % 60;
+      return String(mins).padStart(2, '0') + ':' + rem.toFixed(1).padStart(4, '0');
+    }
+
+    function velocityToDynamic(v) {
+      if (v >= 0.96) return 'sffz';
+      if (v >= 0.87) return 'fff';
+      if (v >= 0.76) return 'ff';
+      if (v >= 0.64) return 'f';
+      if (v >= 0.50) return 'mf';
+      if (v >= 0.37) return 'mp';
+      if (v >= 0.26) return 'p';
+      if (v >= 0.17) return 'pp';
+      return 'ppp';
+    }
+
+    /* =========================================================================
+       2. PROCEDURAL CONCERT GRAND PIANO DSP ENGINE (WEB AUDIO API)
+          - 6-partial inharmonic string model + trichord unison detune
+          - Velocity-scaled felt hammer transient (shared noise buffer)
+          - CC64 Damper Pedal state machine + undamped top octave (> C6)
+          - 48-voice pool with click-free oldest-voice stealing
+          - Stereo key panning -> Procedural 2.4s Hall Reverb -> Master Limiter
+    ========================================================================= */
+    class ConcertGrandEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.dryGain = null;
+        this.wetGain = null;
+        this.convolver = null;
+        this.compressor = null;
+        this.analyser = null;
+        this.hammerBuffer = null;
+
+        this.maxVoices = 48;
+        this.voices = []; // Active voice objects
+        this.scorePedalDown = false;
+        this.livePedalDown = false;
+
+        this.reverbMix = 0.34;
+        this.brightness = 0.68;
+        this.volume = 0.82;
+        this.staveMute = [false, false, false];
+        this.staveSolo = [false, false, false];
       }
 
-      isPlaying = true;
-      const speed = parseFloat(document.getElementById('tempo').value);
+      get isPedalDown() {
+        return this.scorePedalDown || this.livePedalDown;
+      }
 
-      score.forEach(event => {
-        const delayMs = (event.t / speed) * 1000;
-        const id = setTimeout(() => {
-          if (!isPlaying) return;
-          document.getElementById('nowPlaying').textContent = event.label;
-          event.notes.forEach(note => playPianoNote(note, event.dur / speed, event.vol));
-        }, delayMs);
-        timeouts.push(id);
+      ensureInit() {
+        if (this.ctx) {
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          return;
+        }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+
+        // Master bus: Dry + Hall Reverb -> Warmth EQ -> Compressor Limiter -> Master Gain -> Analyser -> Out
+        this.dryGain = this.ctx.createGain();
+        this.wetGain = this.ctx.createGain();
+        this.convolver = this.ctx.createConvolver();
+        this.convolver.buffer = this._createConcertHallIR(2.4);
+
+        this.bodyFilter = this.ctx.createBiquadFilter();
+        this.bodyFilter.type = 'lowshelf';
+        this.bodyFilter.frequency.value = 180;
+        this.bodyFilter.gain.value = 2.2;
+
+        this.compressor = this.ctx.createDynamicsCompressor();
+        this.compressor.threshold.value = -11;
+        this.compressor.knee.value = 14;
+        this.compressor.ratio.value = 6;
+        this.compressor.attack.value = 0.003;
+        this.compressor.release.value = 0.18;
+
+        this.masterGain = this.ctx.createGain();
+        this.analyser = this.ctx.createAnalyser();
+        this.analyser.fftSize = 256;
+        this.analyser.smoothingTimeConstant = 0.78;
+
+        this.dryGain.connect(this.bodyFilter);
+        this.convolver.connect(this.wetGain);
+        this.wetGain.connect(this.bodyFilter);
+        this.bodyFilter.connect(this.compressor);
+        this.compressor.connect(this.masterGain);
+        this.masterGain.connect(this.analyser);
+        this.analyser.connect(this.ctx.destination);
+
+        this.hammerBuffer = this._createNoiseBuffer(0.045);
+
+        this.setReverbMix(this.reverbMix);
+        this.setVolume(this.volume);
+      }
+
+      _createNoiseBuffer(seconds) {
+        const sr = this.ctx.sampleRate;
+        const len = Math.max(64, Math.floor(sr * seconds));
+        const buf = this.ctx.createBuffer(1, len, sr);
+        const data = buf.getChannelData(0);
+        // Deterministic LCG for reproducible acoustic texture
+        let seed = 0x51a7b3;
+        for (let i = 0; i < len; i++) {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          data[i] = ((seed / 0xffffffff) * 2 - 1);
+        }
+        return buf;
+      }
+
+      _createConcertHallIR(durationSec) {
+        const sr = this.ctx.sampleRate;
+        const len = Math.floor(sr * durationSec);
+        const buf = this.ctx.createBuffer(2, len, sr);
+        const earlyReflections = [
+          { ms: 11, g: 0.42, pan: -0.35 },
+          { ms: 19, g: 0.34, pan:  0.40 },
+          { ms: 29, g: 0.28, pan: -0.55 },
+          { ms: 41, g: 0.22, pan:  0.50 },
+          { ms: 56, g: 0.16, pan: -0.20 }
+        ];
+
+        for (let ch = 0; ch < 2; ch++) {
+          const out = buf.getChannelData(ch);
+          let seed = ch === 0 ? 0x1234567 : 0x89abcdef;
+          let lp = 0;
+
+          for (let i = 0; i < len; i++) {
+            const t = i / sr;
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            const white = (seed / 0xffffffff) * 2 - 1;
+
+            // Air absorption: progressive lowpass damping along the reverb tail
+            const damp = clamp(0.18 + 0.55 * Math.exp(-t * 1.4), 0.12, 0.72);
+            lp = lp + damp * (white - lp);
+
+            // Smooth attack ramp (prevents pre-ring click) + dual-slope exponential hall decay
+            const fadeIn = Math.min(1, t / 0.025);
+            const env = (0.65 * Math.exp(-t * 2.4) + 0.35 * Math.exp(-t * 1.15)) * fadeIn;
+            out[i] = lp * env * 0.45;
+          }
+
+          // Inject discrete early reflections for hall presence
+          for (const er of earlyReflections) {
+            const idx = Math.floor((er.ms / 1000) * sr);
+            if (idx < len - 1) {
+              const chWeight = ch === 0 ? (1 - er.pan * 0.4) : (1 + er.pan * 0.4);
+              out[idx] += er.g * chWeight * 0.55;
+            }
+          }
+        }
+        return buf;
+      }
+
+      setReverbMix(mix) {
+        this.reverbMix = clamp(mix, 0, 1);
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        this.dryGain.gain.setTargetAtTime(1.0 - this.reverbMix * 0.38, now, 0.02);
+        this.wetGain.gain.setTargetAtTime(this.reverbMix * 0.92, now, 0.02);
+      }
+
+      setBrightness(val) {
+        this.brightness = clamp(val, 0.1, 1.0);
+      }
+
+      setVolume(val) {
+        this.volume = clamp(val, 0, 1);
+        if (!this.ctx) return;
+        this.masterGain.gain.setTargetAtTime(this.volume * 0.95, this.ctx.currentTime, 0.02);
+      }
+
+      isStaveAudible(stave) {
+        const anySolo = this.staveSolo[0] || this.staveSolo[1] || this.staveSolo[2];
+        if (anySolo) return !!this.staveSolo[stave];
+        return !this.staveMute[stave];
+      }
+
+      _cleanupDeadVoices(now) {
+        for (let i = this.voices.length - 1; i >= 0; i--) {
+          if (this.voices[i].endAt <= now) {
+            this.voices.splice(i, 1);
+          }
+        }
+      }
+
+      _stealVoiceIfNeeded(now) {
+        this._cleanupDeadVoices(now);
+        if (this.voices.length < this.maxVoices) return;
+
+        // Prefer stealing a sustained or releasing voice, else the oldest voice
+        let victimIdx = 0;
+        let bestScore = Infinity;
+        for (let i = 0; i < this.voices.length; i++) {
+          const v = this.voices[i];
+          const age = now - v.startAt;
+          const score = (v.releasing ? -100 : (v.sustained ? -20 : 0)) - age + v.vel * 4;
+          if (score < bestScore) {
+            bestScore = score;
+            victimIdx = i;
+          }
+        }
+        const victim = this.voices.splice(victimIdx, 1)[0];
+        this._killVoiceQuick(victim, now);
+      }
+
+      _killVoiceQuick(voice, when) {
+        if (!voice || voice.killed) return;
+        voice.killed = true;
+        const t = Math.max(this.ctx.currentTime, when);
+        try {
+          const g = voice.damperGain.gain;
+          g.cancelScheduledValues(t);
+          g.setValueAtTime(Math.max(0.0001, g.value || 1.0), t);
+          g.exponentialRampToValueAtTime(0.0001, t + 0.016);
+          for (const src of voice.sources) {
+            try { src.stop(t + 0.024); } catch (_) {}
+          }
+        } catch (_) {}
+        voice.endAt = t + 0.028;
+      }
+
+      /**
+       * Schedule a piano note onto the Web Audio hardware clock.
+       * If durationSec is null (live keyboard hold), call releaseLiveVoice(voice) on keyup.
+       */
+      triggerNote({ midi, velocity = 0.65, when = null, durationSec = null, stave = 1, isLive = false }) {
+        this.ensureInit();
+        const now = this.ctx.currentTime;
+        const startAt = when === null ? now + 0.003 : Math.max(now + 0.002, when);
+
+        if (!isLive && !this.isStaveAudible(stave)) return null;
+
+        this._stealVoiceIfNeeded(now);
+
+        const vel = clamp(velocity, 0.05, 1.0);
+        const f0 = midiToFreq(midi);
+        const nyquistLimit = this.ctx.sampleRate * 0.44;
+        const normKey = clamp((midi - MIN_MIDI) / (MAX_MIDI - MIN_MIDI), 0, 1);
+
+        // Piano string inharmonicity coefficient B (register-weighted)
+        const B = midi < 40 ? 0.00018 : (midi < 76 ? 0.00036 : 0.00092);
+
+        // Register-dependent natural ring duration (low strings ring long, high strings decay fast)
+        const naturalRing = 6.2 * Math.pow(1 - normKey * 0.78, 1.35) + 0.55;
+        const undamped = midi >= 88; // Top ~1.5 octaves on a concert grand have no dampers
+
+        // Voice graph nodes
+        const bodyGain = this.ctx.createGain();
+        const shimmerGain = this.ctx.createGain();
+        const voiceFilter = this.ctx.createBiquadFilter();
+        const envGain = this.ctx.createGain();
+        const damperGain = this.ctx.createGain();
+        damperGain.gain.setValueAtTime(1.0, startAt);
+        const panner = this.ctx.createStereoPanner();
+
+        // Key-mapped stereo panning: Bass left (-0.62) -> Treble right (+0.62)
+        panner.pan.setValueAtTime((normKey - 0.5) * 1.24, startAt);
+
+        // Velocity-sensitive low-pass filter (soft = warm felt; loud = bright biting brassy edge)
+        const brightScale = 0.45 + this.brightness * 1.15;
+        const peakCut = clamp(f0 * (2.2 + 11.5 * Math.pow(vel, 1.2) * brightScale), 450, 14000);
+        const sustainCut = clamp(f0 * (1.25 + 2.2 * vel * brightScale), 300, 6200);
+
+        voiceFilter.type = 'lowpass';
+        voiceFilter.Q.setValueAtTime(0.85, startAt);
+        voiceFilter.frequency.setValueAtTime(peakCut, startAt);
+        voiceFilter.frequency.exponentialRampToValueAtTime(sustainCut, startAt + Math.min(1.4, naturalRing * 0.45));
+
+        // Master amplitude envelope (percussive hammer attack + natural string decay)
+        const registerGain = 0.85 + (1 - normKey) * 0.35; // Slight bass body boost
+        const peakAmp = Math.pow(vel, 1.45) * 0.23 * registerGain;
+        const attackSec = 0.004 + (1 - vel) * 0.009;
+
+        envGain.gain.setValueAtTime(0.0001, startAt);
+        envGain.gain.linearRampToValueAtTime(peakAmp, startAt + attackSec);
+        envGain.gain.exponentialRampToValueAtTime(Math.max(0.0001, peakAmp * 0.52), startAt + Math.min(0.42, naturalRing * 0.14));
+        envGain.gain.exponentialRampToValueAtTime(0.0001, startAt + naturalRing);
+
+        // Upper partials decay noticeably faster than the fundamental body
+        bodyGain.gain.setValueAtTime(0.85, startAt);
+        shimmerGain.gain.setValueAtTime(0.36 * brightScale * (0.4 + 0.6 * vel), startAt);
+        shimmerGain.gain.exponentialRampToValueAtTime(0.0001, startAt + Math.min(1.6, naturalRing * 0.38));
+
+        const sources = [];
+        const maxStop = startAt + naturalRing + 0.12;
+
+        // 1. Trichord unison fundamental (2 subtly detuned oscillators for real piano warmth/beating)
+        const detunes = [-0.85, 0.85];
+        for (let i = 0; i < detunes.length; i++) {
+          const osc = this.ctx.createOscillator();
+          osc.type = i === 0 ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(f0, startAt);
+          osc.detune.setValueAtTime(detunes[i], startAt);
+          osc.connect(bodyGain);
+          osc.start(startAt);
+          osc.stop(maxStop);
+          sources.push(osc);
+        }
+
+        // 2. Stretched inharmonic partials n = 2..6
+        const partialSpecs = [
+          { n: 2, amp: 0.48, target: bodyGain },
+          { n: 3, amp: 0.34, target: shimmerGain },
+          { n: 4, amp: 0.22, target: shimmerGain },
+          { n: 5, amp: 0.13, target: shimmerGain },
+          { n: 6, amp: 0.07, target: shimmerGain }
+        ];
+
+        for (const p of partialSpecs) {
+          const fn = p.n * f0 * Math.sqrt(1 + B * p.n * p.n);
+          if (fn >= nyquistLimit) break;
+          const osc = this.ctx.createOscillator();
+          const pg = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(fn, startAt);
+          pg.gain.setValueAtTime(p.amp, startAt);
+          osc.connect(pg);
+          pg.connect(p.target);
+          osc.start(startAt);
+          osc.stop(maxStop);
+          sources.push(osc);
+        }
+
+        // 3. Velocity-scaled felt hammer-strike transient
+        if (this.hammerBuffer) {
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = this.hammerBuffer;
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(clamp(f0 * 3.8, 700, 4800), startAt);
+          bp.Q.setValueAtTime(1.5, startAt);
+
+          const ng = this.ctx.createGain();
+          const hAmp = Math.pow(vel, 1.65) * 0.24 * brightScale;
+          ng.gain.setValueAtTime(0.0001, startAt);
+          ng.gain.linearRampToValueAtTime(hAmp, startAt + 0.002);
+          ng.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.022);
+
+          noise.connect(bp);
+          bp.connect(ng);
+          ng.connect(voiceFilter);
+          noise.start(startAt);
+          noise.stop(startAt + 0.032);
+          sources.push(noise);
+        }
+
+        bodyGain.connect(voiceFilter);
+        shimmerGain.connect(voiceFilter);
+        voiceFilter.connect(envGain);
+        envGain.connect(damperGain);
+        damperGain.connect(panner);
+        panner.connect(this.dryGain);
+        panner.connect(this.convolver);
+
+        const voice = {
+          midi,
+          stave,
+          vel,
+          isLive,
+          undamped,
+          startAt,
+          releaseAt: durationSec !== null ? startAt + Math.max(0.035, durationSec) : null,
+          endAt: maxStop,
+          envGain,
+          damperGain,
+          sources,
+          sustained: false,
+          releasing: false,
+          killed: false
+        };
+
+        this.voices.push(voice);
+
+        // Schedule note-off if duration is known (score playback)
+        if (durationSec !== null && !undamped) {
+          const noteOffTime = voice.releaseAt;
+          if (!this.isPedalDown) {
+            this._applyDamperRelease(voice, noteOffTime);
+          } else {
+            voice.sustained = true;
+          }
+        }
+
+        return voice;
+      }
+
+      _applyDamperRelease(voice, when) {
+        if (!voice || voice.killed || voice.undamped || voice.releasing) return;
+        voice.releasing = true;
+        voice.sustained = false;
+        const t = Math.max(this.ctx.currentTime + 0.002, voice.startAt + 0.02, when);
+        const relSec = 0.088;
+        try {
+          const g = voice.damperGain.gain;
+          g.cancelScheduledValues(t);
+          g.setValueAtTime(1.0, t);
+          g.exponentialRampToValueAtTime(0.0001, t + relSec);
+          const stopAt = t + relSec + 0.03;
+          for (const src of voice.sources) {
+            try { src.stop(stopAt); } catch (_) {}
+          }
+          voice.endAt = Math.min(voice.endAt, stopAt + 0.01);
+        } catch (_) {}
+      }
+
+      releaseLiveVoice(voice) {
+        if (!voice || !this.ctx || voice.killed) return;
+        if (voice.undamped) return;
+        const now = this.ctx.currentTime;
+        if (this.isPedalDown) {
+          voice.sustained = true;
+          voice.releaseAt = now;
+        } else {
+          this._applyDamperRelease(voice, now);
+        }
+      }
+
+      setScorePedal(down, when = null) {
+        this.scorePedalDown = !!down;
+        if (!this.ctx) return;
+        const t = when === null ? this.ctx.currentTime : Math.max(this.ctx.currentTime, when);
+        if (!this.isPedalDown) {
+          this._releaseAllSustained(t);
+        }
+      }
+
+      setLivePedal(down) {
+        this.livePedalDown = !!down;
+        if (!this.ctx) return;
+        if (!this.isPedalDown) {
+          this._releaseAllSustained(this.ctx.currentTime);
+        }
+      }
+
+      _releaseAllSustained(when) {
+        for (const v of this.voices) {
+          if (v.sustained && !v.releasing && !v.killed) {
+            const releasePoint = v.releaseAt !== null ? Math.max(when, v.releaseAt) : when;
+            this._applyDamperRelease(v, releasePoint);
+          }
+        }
+      }
+
+      stopAllScoreVoices() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        for (let i = this.voices.length - 1; i >= 0; i--) {
+          if (!this.voices[i].isLive) {
+            this._killVoiceQuick(this.voices[i], now);
+            this.voices.splice(i, 1);
+          }
+        }
+        this.scorePedalDown = false;
+      }
+
+      getActiveVoiceCount() {
+        if (!this.ctx) return 0;
+        this._cleanupDeadVoices(this.ctx.currentTime);
+        return this.voices.length;
+      }
+    }
+
+    /* =========================================================================
+       3. BUILT-IN EXTENDED 3-STAVE "SCARBO" MURAL SCORE COMPILER (~54.5s)
+          Key: G# minor / B major (5 sharps), 3/8 meter
+          6 Dramatic Sections including the "Schmittito" (subito) Easter Egg
+    ========================================================================= */
+    function buildMuralScarboScore() {
+      const notes = [];
+      const pedals = [];
+
+      // Helper to push note(s) cleanly
+      function add(t, d, pitchOrArr, v, s) {
+        const list = Array.isArray(pitchOrArr) ? pitchOrArr : [pitchOrArr];
+        for (const p of list) {
+          const m = typeof p === 'string' ? noteNameToMidi(p) : p;
+          if (m >= MIN_MIDI && m <= MAX_MIDI) {
+            notes.push({ t: +t.toFixed(4), d: +Math.max(0.05, d).toFixed(4), m, v: clamp(v, 0.08, 1.0), s });
+          }
+        }
+      }
+
+      function ped(t, down) {
+        pedals.push({ t: +t.toFixed(4), down: !!down });
+      }
+
+      // 3/8 base eighth-note pulse: ~0.27s (dotted-quarter = 74 BPM -> 1 bar = 0.81s)
+      const E = 0.27;
+      const S = E / 2;     // 16th note
+      const T32 = E / 4;   // 32nd note
+      const BAR = E * 3;   // 0.81s per 3/8 measure
+
+      const sections = [
+        {
+          id: 'shadow',
+          title: 'I. Shadow Tremolo',
+          short: 'I. Shadow',
+          desc: 'Brooding low G#1–A1 tremolos and darting goblin motifs emerging from darkness',
+          start: 0.0,
+          measureStart: 1,
+          dyn: 'ppp → p'
+        },
+        {
+          id: 'waltz',
+          title: 'II. Scurrying 3/8 Waltz',
+          short: 'II. 3/8 Waltz',
+          desc: 'Off-kilter 3/8 propulsion, staccato leaps, and agile chromatic turns',
+          start: 8.6,
+          measureStart: 11,
+          dyn: 'p → mf'
+        },
+        {
+          id: 'schmittito',
+          title: 'III. "Schmittito" Subito Drop',
+          short: 'III. Schmittito',
+          desc: 'Explosive sffz diminished crash dropping instantly to a hushed celesta whisper',
+          start: 17.5,
+          measureStart: 22,
+          dyn: 'sffz → pp',
+          easterEgg: true
+        },
+        {
+          id: 'surge',
+          title: 'IV. 3-Stave Cascading Surge',
+          short: 'IV. 3-Stave Surge',
+          desc: 'Full three-stave Ravel texture: bass pillars, 32nd-note harp waves, soaring treble',
+          start: 25.6,
+          measureStart: 32,
+          dyn: 'mp → f'
+        },
+        {
+          id: 'frenzy',
+          title: 'V. Repeated-Note Frenzy',
+          short: 'V. Repeated Notes',
+          desc: 'Blistering double-escapement repeated-note bursts over driving syncopated octaves',
+          start: 35.8,
+          measureStart: 45,
+          dyn: 'f → ff'
+        },
+        {
+          id: 'climax',
+          title: 'VI. 5-Story Climax & Vanishing',
+          short: 'VI. Grand Climax',
+          desc: 'Thunderous 3-stave fff chords, chromatic avalanche, and Scarbo vanishing into shadow',
+          start: 44.5,
+          measureStart: 56,
+          dyn: 'fff → ppp'
+        }
+      ];
+
+      /* -----------------------------------------------------------------------
+         SECTION I: Shadow Tremolo (0.0s – 8.6s) — ppp -> p
+      ----------------------------------------------------------------------- */
+      ped(0.0, true);
+      // Deep brooding G#1/G#2 rumble
+      add(0.0, 2.4, ['G#1', 'G#2'], 0.24, 0);
+      for (let i = 0; i < 12; i++) {
+        const pitch = i % 2 === 0 ? 'G#1' : 'A1';
+        add(0.45 + i * 0.145, 0.13, pitch, 0.15 + i * 0.008, 0);
+      }
+
+      // First signature darting goblin motif (D#4 - E4 - D#4)
+      add(1.85, 0.11, 'D#4', 0.24, 2);
+      add(1.97, 0.11, 'E4',  0.29, 2);
+      add(2.09, 0.55, 'D#4', 0.23, 2);
+
+      // Middle-stave ghostly shimmer
+      add(2.35, 0.45, 'G#3', 0.18, 1);
+      add(2.50, 0.45, 'B3',  0.19, 1);
+      add(2.65, 0.65, 'D#4', 0.20, 1);
+
+      ped(3.15, false);
+      ped(3.25, true);
+      add(3.25, 2.2, ['G#1', 'D#2'], 0.27, 0);
+
+      // Second goblin motif higher, slightly bolder (G#4 - A4 - G#4 - D#5)
+      add(3.60, 0.10, 'G#4', 0.28, 2);
+      add(3.71, 0.10, 'A4',  0.34, 2);
+      add(3.82, 0.10, 'G#4', 0.28, 2);
+      add(3.94, 0.10, 'F#4', 0.26, 2);
+      add(4.06, 0.50, 'G#4', 0.30, 2);
+
+      // Creeping chromatic inner-voice response
+      const creep1 = ['B3', 'C4', 'C#4', 'D4', 'D#4', 'E4', 'D#4', 'B3'];
+      creep1.forEach((n, idx) => add(4.55 + idx * 0.125, 0.18, n, 0.20 + idx * 0.015, 1));
+
+      ped(5.75, false);
+      ped(5.85, true);
+      // Growing suspense: rapid low-to-mid whisper sweep
+      add(5.85, 2.3, ['G#1', 'G#2', 'D#3'], 0.34, 0);
+      const rise1 = ['D#3', 'G#3', 'A3', 'B3', 'D#4', 'E4', 'G#4', 'A4', 'B4', 'D#5'];
+      rise1.forEach((n, idx) => add(6.10 + idx * 0.095, 0.22, n, 0.22 + idx * 0.025, 1));
+
+      // Sharp playful pinch on top
+      add(7.20, 0.09, 'E5',  0.44, 2);
+      add(7.32, 0.09, 'D#5', 0.40, 2);
+      add(7.44, 0.09, 'E5',  0.48, 2);
+      add(7.56, 0.48, 'G#5', 0.46, 2);
+
+      // Brief dark pause before launching into 3/8 waltz
+      ped(8.25, false);
+      add(8.25, 0.20, ['D#2', 'A2'], 0.38, 0);
+
+      /* -----------------------------------------------------------------------
+         SECTION II: Scurrying 3/8 Waltz (8.6s – 17.5s) — p -> mf
+      ----------------------------------------------------------------------- */
+      let t = 8.6;
+      const waltzChords = [
+        { bass: 'G#1', mid: ['G#2', 'D#3', 'B3'], mel: ['D#5', 'E5', 'D#5', 'B4', 'G#4', 'A4'] },
+        { bass: 'D#2', mid: ['A2', 'D#3', 'F#3'], mel: ['B4', 'C#5', 'B4', 'A4', 'G#4', 'F#4'] },
+        { bass: 'E1',  mid: ['E2', 'B2', 'G#3'],  mel: ['G#4', 'A4', 'B4', 'D#5', 'E5', 'G#5'] },
+        { bass: 'C#2', mid: ['G#2', 'B2', 'E3'],  mel: ['F#5', 'E5', 'D#5', 'C#5', 'B4', 'A#4'] },
+        { bass: 'G#1', mid: ['D#2', 'B2', 'D#3'], mel: ['B4', 'D#5', 'G#5', 'A5', 'G#5', 'D#5'] },
+        { bass: 'F#1', mid: ['C#2', 'A#2', 'E3'], mel: ['C#5', 'D#5', 'E5', 'F#5', 'E5', 'C#5'] },
+        { bass: 'B1',  mid: ['F#2', 'B2', 'D#3'], mel: ['D#5', 'E5', 'F#5', 'G#5', 'A5', 'B5'] },
+        { bass: 'D#1', mid: ['A#1', 'D#2', 'G3'], mel: ['A#5', 'G#5', 'G5', 'F#5', 'E5', 'D#5'] }
+      ];
+
+      waltzChords.forEach((bar, bIdx) => {
+        const velBase = 0.38 + bIdx * 0.035;
+        ped(t, true);
+        // Beat 1: Crisp 3/8 bass accent
+        add(t, E * 1.15, [bar.bass, noteNameToMidi(bar.bass) + 12], velBase + 0.06, 0);
+        // Beats 2 & 3: Off-beat shimmering middle-stave waltz accompaniment
+        add(t + E, S * 1.1, bar.mid, velBase * 0.78, 1);
+        add(t + E * 2, S * 0.9, [bar.mid[1], bar.mid[2]], velBase * 0.72, 1);
+
+        // Agile 16th-note treble scurrying figure (6 notes per 3/8 measure)
+        bar.mel.forEach((mn, idx) => {
+          const accent = idx === 0 ? 0.08 : (idx === 3 ? 0.04 : 0);
+          add(t + idx * S, S * 0.85, mn, velBase + 0.06 + accent, 2);
+        });
+
+        ped(t + BAR - 0.06, false);
+        t += BAR;
       });
 
-      const endDelay = ((score[score.length - 1].t + 2.2) / speed) * 1000;
-      timeouts.push(setTimeout(() => {
-        if (isPlaying) {
-          document.getElementById('nowPlaying').textContent = 'Finished — Press Play to replay';
-          isPlaying = false;
+      // Chromatic acceleration surge leading into the "Schmittito" cliff
+      ped(t, true);
+      add(t, 1.3, ['D#1', 'D#2', 'A2', 'C3'], 0.64, 0);
+      const preCliff = [
+        'D#4', 'E4', 'F4', 'F#4', 'G4', 'G#4', 'A4', 'A#4',
+        'B4', 'C5', 'C#5', 'D5', 'D#5', 'E5', 'F#5', 'G#5', 'A5', 'C6'
+      ];
+      preCliff.forEach((n, idx) => {
+        add(t + idx * 0.072, 0.14, n, 0.44 + idx * 0.028, idx < 8 ? 1 : 2);
+      });
+      ped(17.42, false);
+
+      /* -----------------------------------------------------------------------
+         SECTION III: "Schmittito" Subito Drop (17.5s – 25.6s) — sffz -> pp
+         Highlights the iconic Schmitt Music Mural Easter Egg!
+      ----------------------------------------------------------------------- */
+      t = 17.50;
+      ped(t, true);
+      // Explosive sffz diminished crash across all 3 staves
+      add(t, 0.85, ['G#1', 'D2', 'G#2'], 0.98, 0);
+      add(t, 0.75, ['B2', 'D3', 'F3', 'G#3'], 0.94, 1);
+      add(t, 0.80, ['D5', 'F5', 'G#5', 'B5', 'D6'], 1.00, 2);
+      ped(t + 0.95, false);
+
+      // Dramatic 0.35s breath, then SUBITO ("schmittito") pianissimo shimmer!
+      t = 18.80;
+      ped(t, true);
+      add(t, 3.2, ['B1', 'F#2', 'D#3'], 0.22, 0);
+
+      // Music-box high-register goblin whisper (pp)
+      const whisper1 = [
+        ['D#6', 0.00], ['E6', 0.15], ['D#6', 0.30], ['B5', 0.52], ['G#5', 0.76],
+        ['F#5', 1.05], ['G#5', 1.20], ['B5', 1.38], ['D#6', 1.62], ['E6', 1.77], ['D#6', 1.94],
+        ['C#6', 2.25], ['B5', 2.42], ['A#5', 2.60], ['B5', 2.82]
+      ];
+      whisper1.forEach(([n, dt]) => add(t + dt, 0.28, n, 0.21 + (dt % 0.3) * 0.12, 2));
+
+      // Delicate inner arpeggio bed
+      const bed1 = ['F#3', 'B3', 'D#4', 'F#4', 'D#4', 'B3', 'G#3', 'B3', 'E4', 'G#4', 'E4', 'B3'];
+      bed1.forEach((n, idx) => add(t + 0.25 + idx * 0.24, 0.45, n, 0.17, 1));
+
+      ped(22.15, false);
+      t = 22.25;
+      ped(t, true);
+      add(t, 3.1, ['G#1', 'D#2', 'B2'], 0.25, 0);
+
+      const whisper2 = [
+        ['G#5', 0.00], ['A5', 0.14], ['G#5', 0.28], ['D#5', 0.52],
+        ['E5', 0.80], ['F#5', 0.96], ['G#5', 1.12], ['B5', 1.32],
+        ['D#6', 1.60], ['E6', 1.74], ['D#6', 1.88], ['G#6', 2.15],
+        ['F#6', 2.42], ['D#6', 2.62], ['B5', 2.82]
+      ];
+      whisper2.forEach(([n, dt]) => add(t + dt, 0.30, n, 0.22 + dt * 0.04, 2));
+
+      const bed2 = ['D#3', 'G#3', 'B3', 'D#4', 'F#4', 'D#4', 'B3', 'G#3', 'D#4', 'G#4', 'B4', 'D#5'];
+      bed2.forEach((n, idx) => add(t + 0.15 + idx * 0.24, 0.45, n, 0.18 + idx * 0.015, 1));
+      ped(25.45, false);
+
+      /* -----------------------------------------------------------------------
+         SECTION IV: 3-Stave Cascading Surge (25.6s – 35.8s) — mp -> f
+         Authentic 3-stave writing: Bass Pillars + 32nd-note Harp Waves + Melody
+      ----------------------------------------------------------------------- */
+      t = 25.60;
+      const surgeBars = [
+        {
+          bass: ['G#1', 'G#2', 'D#3'],
+          arp:  ['G#2', 'B2', 'D#3', 'F#3', 'A#3', 'B3', 'D#4', 'F#4', 'G#4', 'B4', 'D#5', 'B4'],
+          mel:  [['G#5', 0.0, 0.55], ['A5', 0.56, 0.24], ['G#5', 0.82, 0.50], ['D#5', 1.34, 0.34]]
+        },
+        {
+          bass: ['E1', 'E2', 'B2'],
+          arp:  ['E2', 'G#2', 'B2', 'D#3', 'G#3', 'B3', 'D#4', 'E4', 'G#4', 'B4', 'D#5', 'B4'],
+          mel:  [['E5', 0.0, 0.48], ['F#5', 0.50, 0.26], ['G#5', 0.78, 0.52], ['B5', 1.32, 0.36]]
+        },
+        {
+          bass: ['C#1', 'C#2', 'G#2'],
+          arp:  ['C#2', 'G#2', 'B2', 'E3', 'G#3', 'B3', 'C#4', 'E4', 'G#4', 'B4', 'E5', 'C#5'],
+          mel:  [['C#6', 0.0, 0.52], ['B5', 0.54, 0.25], ['A5', 0.82, 0.48], ['G#5', 1.32, 0.36]]
+        },
+        {
+          bass: ['D#1', 'D#2', 'A#2'],
+          arp:  ['D#2', 'G2', 'A#2', 'C#3', 'E3', 'G3', 'A#3', 'C#4', 'D#4', 'G4', 'A#4', 'D#5'],
+          mel:  [['A#5', 0.0, 0.42], ['B5', 0.44, 0.22], ['C#6', 0.68, 0.42], ['D#6', 1.12, 0.56]]
+        },
+        {
+          bass: ['G#1', 'D#2', 'G#2'],
+          arp:  ['G#2', 'B2', 'D#3', 'G#3', 'B3', 'D#4', 'E4', 'G#4', 'B4', 'D#5', 'E5', 'G#5'],
+          mel:  [['D#6', 0.0, 0.40], ['E6', 0.42, 0.22], ['D#6', 0.66, 0.38], ['B5', 1.06, 0.30], ['G#5', 1.38, 0.30]]
+        },
+        {
+          bass: ['F#1', 'C#2', 'A2'],
+          arp:  ['F#2', 'A2', 'C#3', 'E3', 'G#3', 'A3', 'C#4', 'E4', 'F#4', 'A4', 'C#5', 'E5'],
+          mel:  [['A5', 0.0, 0.44], ['G#5', 0.46, 0.24], ['F#5', 0.72, 0.42], ['E5', 1.16, 0.26], ['D#5', 1.44, 0.26]]
         }
-      }, endDelay));
+      ];
+
+      surgeBars.forEach((sb, idx) => {
+        const dur = 1.68; // 2 measures of 3/8 combined per harmonic wave
+        const vScale = 0.46 + idx * 0.06;
+        ped(t, true);
+
+        // Stave 0: Resonant bass pillars on downbeat + syncopated octave echo
+        add(t, dur * 0.92, sb.bass, vScale + 0.08, 0);
+        add(t + dur * 0.5, dur * 0.42, [sb.bass[0], sb.bass[1]], vScale, 0);
+
+        // Stave 1: Sweeping 32nd-note arpeggio wave (2 passes across 1.68s)
+        const step = dur / 24;
+        for (let k = 0; k < 24; k++) {
+          const aIdx = k < 12 ? k : (23 - k);
+          const waveContour = Math.sin((k / 23) * Math.PI);
+          add(t + k * step, step * 2.1, sb.arp[aIdx], vScale * 0.72 + waveContour * 0.14, 1);
+        }
+
+        // Stave 2: Singing angular treble melody
+        sb.mel.forEach(([mn, dt, md]) => {
+          add(t + dt, md, mn, vScale + 0.16, 2);
+          // Double at octave below for lush Ravel climax warmth on final 2 waves
+          if (idx >= 4) {
+            add(t + dt, md, noteNameToMidi(mn) - 12, vScale + 0.06, 2);
+          }
+        });
+
+        ped(t + dur - 0.05, false);
+        t += dur;
+      });
+
+      /* -----------------------------------------------------------------------
+         SECTION V: Repeated-Note Frenzy (35.8s – 44.5s) — f -> ff
+         Signature Scarbo machine-gun repeated-note bursts!
+      ----------------------------------------------------------------------- */
+      t = 35.80;
+      const bursts = [
+        { rep: 'D#5', peak: 'E5',  bass: ['G#1', 'G#2'], mid: ['B3', 'D#4', 'G#4'] },
+        { rep: 'G#5', peak: 'A5',  bass: ['D#1', 'D#2'], mid: ['A3', 'D#4', 'F#4'] },
+        { rep: 'B5',  peak: 'C#6', bass: ['E1',  'E2'],  mid: ['G#3', 'B3', 'E4'] },
+        { rep: 'D#5', peak: 'F#5', bass: ['C#1', 'C#2'], mid: ['G#3', 'C#4', 'E4'] },
+        { rep: 'G#5', peak: 'B5',  bass: ['G#1', 'G#2'], mid: ['D#4', 'G#4', 'B4'] },
+        { rep: 'A#5', peak: 'B5',  bass: ['F#1', 'F#2'], mid: ['C#4', 'E4', 'A#4'] },
+        { rep: 'B5',  peak: 'D#6', bass: ['B1',  'B2'],  mid: ['D#4', 'F#4', 'B4'] },
+        { rep: 'D#6', peak: 'E6',  bass: ['D#1', 'D#2'], mid: ['G4', 'A#4', 'D#5'] }
+      ];
+
+      bursts.forEach((b, idx) => {
+        const barDur = 1.06;
+        const vBase = 0.66 + idx * 0.032;
+        ped(t, false); // Crisp dry staccato for clarity on repeated notes!
+
+        // Driving stomping 3/8 bass octaves
+        add(t, 0.24, b.bass, vBase + 0.12, 0);
+        add(t + 0.36, 0.18, b.bass[1], vBase * 0.85, 0);
+        add(t + 0.72, 0.22, [b.bass[0], b.bass[1]], vBase + 0.08, 0);
+
+        // Syncopated biting middle-stave stabs
+        add(t + 0.18, 0.16, b.mid, vBase * 0.78, 1);
+        add(t + 0.54, 0.16, b.mid, vBase * 0.82, 1);
+        add(t + 0.88, 0.14, b.mid, vBase * 0.85, 1);
+
+        // 6 blazing repeated notes + accented upper neighbor snap!
+        for (let r = 0; r < 6; r++) {
+          const cresc = r * 0.03;
+          add(t + r * 0.115, 0.075, b.rep, vBase + cresc, 2);
+        }
+        add(t + 0.70, 0.16, b.peak, Math.min(0.98, vBase + 0.20), 2);
+        add(t + 0.88, 0.14, b.rep,  vBase + 0.08, 2);
+
+        t += barDur;
+      });
+
+      /* -----------------------------------------------------------------------
+         SECTION VI: The 5-Story Mural Climax & Vanishing (44.5s – 54.5s) — fff -> ppp
+      ----------------------------------------------------------------------- */
+      t = 44.50;
+      ped(t, true);
+
+      // Towering 3-stave fff chordal hammer blows (spanning A0..G#6)
+      const climaxChords = [
+        { dt: 0.00, d: 0.95, b: ['G#1', 'D#2', 'G#2'], m: ['B2', 'D#3', 'G#3', 'B3'], tr: ['D#5', 'G#5', 'B5', 'D#6'], v: 0.92 },
+        { dt: 1.00, d: 0.75, b: ['A1',  'E2',  'A2'],  m: ['C#3', 'E3', 'G#3', 'A3'], tr: ['E5',  'A5',  'C#6', 'E6'], v: 0.94 },
+        { dt: 1.80, d: 0.95, b: ['B1',  'F#2', 'B2'],  m: ['D#3', 'F#3', 'B3', 'D#4'], tr: ['F#5', 'B5', 'D#6', 'F#6'], v: 0.96 },
+        { dt: 2.80, d: 1.15, b: ['D#1', 'A#1', 'D#2'], m: ['G2', 'A#2', 'D#3', 'G3'], tr: ['G5',  'A#5', 'D#6', 'G6'], v: 0.98 }
+      ];
+
+      climaxChords.forEach((c) => {
+        ped(t + c.dt - 0.03, false);
+        ped(t + c.dt, true);
+        add(t + c.dt, c.d, c.b, c.v, 0);
+        add(t + c.dt + 0.015, c.d * 0.92, c.m, c.v * 0.90, 1);
+        add(t + c.dt + 0.03,  c.d * 0.95, c.tr, c.v, 2);
+      });
+
+      // Blinding 2.5-octave descending chromatic & diminished avalanche!
+      t = 48.50;
+      ped(t, true);
+      add(t, 2.2, ['G#1', 'G#2'], 0.95, 0);
+      const avalanche = [
+        'G#6', 'G6', 'F#6', 'E6', 'D#6', 'D6', 'C#6', 'B5',
+        'A#5', 'A5', 'G#5', 'G5', 'F#5', 'E5', 'D#5', 'C#5',
+        'B4', 'A#4', 'A4', 'G#4', 'F#4', 'E4', 'D#4', 'C#4', 'B3', 'A#3', 'G#3'
+      ];
+      avalanche.forEach((n, idx) => {
+        const st = idx < 13 ? 2 : 1;
+        add(t + idx * 0.062, 0.22, n, 0.90 - idx * 0.012, st);
+      });
+
+      // Monumental sffz Final G# Minor Resolution Chord
+      t = 50.35;
+      ped(t - 0.05, false);
+      ped(t, true);
+      add(t, 2.4, ['G#1', 'G#2', 'D#3'], 1.00, 0);
+      add(t + 0.015, 2.3, ['G#3', 'B3', 'D#4'], 0.94, 1);
+      add(t + 0.03,  2.3, ['G#4', 'B4', 'D#5', 'G#5', 'B5'], 0.98, 2);
+
+      // Damper cuts cleanly -> sudden silence -> Scarbo vanishes into the shadows (ppp)
+      ped(52.75, false);
+      ped(53.05, true);
+      add(53.05, 1.5, 'G#1', 0.16, 0);
+      add(53.20, 0.14, 'D#6', 0.15, 2);
+      add(53.36, 0.14, 'E6',  0.17, 2);
+      add(53.52, 1.25, 'D#6', 0.14, 2);
+      add(53.85, 1.00, 'G#6', 0.12, 2);
+      ped(54.80, false);
+
+      notes.sort((a, b) => a.t - b.t || a.m - b.m);
+      pedals.sort((a, b) => a.t - b.t);
+
+      return {
+        title: 'Maurice Ravel — Scarbo',
+        isMural: true,
+        duration: 55.0,
+        barDuration: BAR,
+        notes,
+        pedals,
+        sections
+      };
     }
 
-    document.getElementById('playBtn').addEventListener('click', playMusic);
-    document.getElementById('stopBtn').addEventListener('click', stopMusic);
-    document.getElementById('tempo').addEventListener('input', (e) => {
-      document.getElementById('tempoVal').textContent = `${parseFloat(e.target.value).toFixed(1)}x`;
+    /* =========================================================================
+       4. NATIVE ZERO-DEPENDENCY BINARY STANDARD MIDI FILE (.mid) ENGINE
+          - Spec-compliant Format 1 Exporter (3 Stave Tracks + Tempo + CC64)
+          - Spec-compliant Format 0 & Format 1 Parser (Drag-and-Drop / Upload)
+    ========================================================================= */
+    function writeVLQ(value) {
+      let v = Math.max(0, Math.floor(value));
+      const bytes = [v & 0x7f];
+      v >>= 7;
+      while (v > 0) {
+        bytes.push((v & 0x7f) | 0x80);
+        v >>= 7;
+      }
+      return bytes.reverse();
+    }
+
+    function strBytes(str) {
+      const out = [];
+      for (let i = 0; i < str.length; i++) out.push(str.charCodeAt(i) & 0x7f);
+      return out;
+    }
+
+    function u16Bytes(v) { return [(v >> 8) & 0xff, v & 0xff]; }
+    function u32Bytes(v) { return [(v >>> 24) & 0xff, (v >>> 16) & 0xff, (v >>> 8) & 0xff, v & 0xff]; }
+
+    function buildMidiTrack(events) {
+      // events: [{ tick, order, data: number[] }]
+      events.sort((a, b) => a.tick - b.tick || a.order - b.order);
+      const body = [];
+      let lastTick = 0;
+      for (const ev of events) {
+        const delta = Math.max(0, ev.tick - lastTick);
+        lastTick = ev.tick;
+        body.push(...writeVLQ(delta), ...ev.data);
+      }
+      // End of Track Meta Event
+      body.push(0x00, 0xff, 0x2f, 0x00);
+      return [...strBytes('MTrk'), ...u32Bytes(body.length), ...body];
+    }
+
+    function exportScoreToMidiBytes(score) {
+      const PPQ = 480;
+      const TICKS_PER_SEC = 960; // 120 BPM (500,000 us/quarter) -> exact 960 ticks/sec
+
+      // Track 0: Conductor track (Title, Copyright, 3/8 Time Sig, G# minor Key Sig, Tempo)
+      const titleB = strBytes(score.title || 'Ravel - Scarbo');
+      const copyB  = strBytes('Copyright (c) 2026 masb.dk/en/ - Mask.dk');
+      const track0 = buildMidiTrack([
+        { tick: 0, order: 0, data: [0xff, 0x03, titleB.length, ...titleB] },
+        { tick: 0, order: 1, data: [0xff, 0x02, copyB.length, ...copyB] },
+        { tick: 0, order: 2, data: [0xff, 0x58, 0x04, 0x03, 0x03, 0x18, 0x08] }, // 3/8
+        { tick: 0, order: 3, data: [0xff, 0x59, 0x02, 0x05, 0x01] },             // G# minor (5 sharps)
+        { tick: 0, order: 4, data: [0xff, 0x51, 0x03, 0x07, 0xa1, 0x20] }        // 500000 us = 120 BPM
+      ]);
+
+      const staveNames = [
+        'Stave 1 - Bass Pedal',
+        'Stave 2 - Middle Arpeggios',
+        'Stave 3 - Treble Melody'
+      ];
+
+      const staveTracks = [0, 1, 2].map((staveIdx) => {
+        const nameB = strBytes(staveNames[staveIdx]);
+        const evs = [
+          { tick: 0, order: 0, data: [0xff, 0x03, nameB.length, ...nameB] },
+          { tick: 0, order: 1, data: [0xc0 | staveIdx, 0x00] } // Acoustic Grand Piano
+        ];
+
+        for (const n of score.notes) {
+          if (n.s !== staveIdx) continue;
+          const onTick = Math.round(n.t * TICKS_PER_SEC);
+          const offTick = Math.max(onTick + 12, Math.round((n.t + n.d) * TICKS_PER_SEC));
+          const midiVel = clamp(Math.round(n.v * 127), 1, 127);
+          evs.push({ tick: onTick,  order: 3, data: [0x90 | staveIdx, n.m & 0x7f, midiVel] });
+          evs.push({ tick: offTick, order: 2, data: [0x80 | staveIdx, n.m & 0x7f, 0x00] });
+        }
+
+        // Write CC64 sustain pedal events onto Stave 1 track (and broadcast to channels 0..2)
+        if (staveIdx === 0) {
+          for (const p of score.pedals) {
+            const tick = Math.round(p.t * TICKS_PER_SEC);
+            const val = p.down ? 127 : 0;
+            evs.push({ tick, order: 2, data: [0xb0, 64, val] });
+          }
+        }
+        return buildMidiTrack(evs);
+      });
+
+      const header = [
+        ...strBytes('MThd'),
+        ...u32Bytes(6),
+        ...u16Bytes(1), // Format 1
+        ...u16Bytes(1 + staveTracks.length),
+        ...u16Bytes(PPQ)
+      ];
+
+      return new Uint8Array([...header, ...track0, ...staveTracks[0], ...staveTracks[1], ...staveTracks[2]]);
+    }
+
+    function parseMidiFile(arrayBuffer, filename) {
+      const view = new DataView(arrayBuffer);
+      const bytes = new Uint8Array(arrayBuffer);
+      let pos = 0;
+
+      function readStr(n) {
+        let s = '';
+        for (let i = 0; i < n; i++) s += String.fromCharCode(bytes[pos++]);
+        return s;
+      }
+      function readU16() { const v = view.getUint16(pos); pos += 2; return v; }
+      function readU32() { const v = view.getUint32(pos); pos += 4; return v; }
+      function readVLQ() {
+        let val = 0;
+        for (let i = 0; i < 4; i++) {
+          const b = bytes[pos++];
+          val = (val << 7) | (b & 0x7f);
+          if ((b & 0x80) === 0) break;
+        }
+        return val;
+      }
+
+      if (readStr(4) !== 'MThd') throw new Error('Not a valid Standard MIDI File (missing MThd).');
+      const hdrLen = readU32();
+      const format = readU16();
+      const numTracks = readU16();
+      const division = readU16();
+      pos += Math.max(0, hdrLen - 6);
+
+      if (division & 0x8000) throw new Error('SMPTE timecode MIDI files are not supported.');
+      const ppq = division;
+
+      const tempoChanges = [{ tick: 0, usPerBeat: 500000 }];
+      const rawNotes = []; // { trackIdx, ch, m, v, onTick, offTick }
+      const rawPedals = []; // { tick, down }
+      let detectedTitle = filename ? filename.replace(/\.(mid|midi)$/i, '') : 'Imported MIDI';
+
+      for (let tr = 0; tr < numTracks && pos < bytes.length; tr++) {
+        if (readStr(4) !== 'MTrk') break;
+        const trkLen = readU32();
+        const trkEnd = Math.min(bytes.length, pos + trkLen);
+        let tick = 0;
+        let runningStatus = 0;
+        const activeMap = new Map(); // key: ch*128+pitch -> array of open note-ons
+
+        while (pos < trkEnd) {
+          tick += readVLQ();
+          if (pos >= trkEnd) break;
+
+          let status = bytes[pos];
+          if (status < 0x80) {
+            status = runningStatus;
+          } else {
+            pos++;
+            if (status < 0xf0) runningStatus = status;
+          }
+
+          if (status === 0xff) {
+            // Meta event
+            const metaType = bytes[pos++];
+            const len = readVLQ();
+            if (metaType === 0x51 && len === 3) {
+              const us = (bytes[pos] << 16) | (bytes[pos + 1] << 8) | bytes[pos + 2];
+              tempoChanges.push({ tick, usPerBeat: us });
+            } else if (metaType === 0x03 && tr === 0 && len > 0 && len < 80) {
+              let txt = '';
+              for (let k = 0; k < len; k++) txt += String.fromCharCode(bytes[pos + k]);
+              if (txt.trim()) detectedTitle = txt.trim();
+            }
+            pos += len;
+          } else if (status === 0xf0 || status === 0xf7) {
+            const len = readVLQ();
+            pos += len;
+          } else {
+            const type = status & 0xf0;
+            const ch = status & 0x0f;
+            const d1 = bytes[pos++];
+            const d2 = (type === 0xc0 || type === 0xd0) ? 0 : bytes[pos++];
+
+            if (type === 0x90 && d2 > 0) {
+              const key = ch * 128 + d1;
+              if (!activeMap.has(key)) activeMap.set(key, []);
+              activeMap.get(key).push({ trackIdx: tr, ch, m: d1, v: d2 / 127, onTick: tick });
+            } else if (type === 0x80 || (type === 0x90 && d2 === 0)) {
+              const key = ch * 128 + d1;
+              const stack = activeMap.get(key);
+              if (stack && stack.length > 0) {
+                const open = stack.shift();
+                rawNotes.push({
+                  ...open,
+                  offTick: Math.max(open.onTick + 1, tick)
+                });
+              }
+            } else if (type === 0xb0 && d1 === 64) {
+              rawPedals.push({ tick, down: d2 >= 64 });
+            }
+          }
+        }
+        // Close any dangling notes missing a Note-Off before track end
+        for (const stack of activeMap.values()) {
+          for (const open of stack) {
+            rawNotes.push({ ...open, offTick: Math.max(open.onTick + ppq, tick) });
+          }
+        }
+        pos = trkEnd;
+      }
+
+      if (rawNotes.length === 0) throw new Error('No playable piano notes found in this MIDI file.');
+
+      // Build global tempo map for exact tick -> seconds conversion
+      tempoChanges.sort((a, b) => a.tick - b.tick);
+      const dedupTempo = [];
+      for (const tc of tempoChanges) {
+        if (dedupTempo.length && dedupTempo[dedupTempo.length - 1].tick === tc.tick) {
+          dedupTempo[dedupTempo.length - 1] = tc;
+        } else {
+          dedupTempo.push(tc);
+        }
+      }
+
+      const tempoSegs = [];
+      let accSec = 0;
+      for (let i = 0; i < dedupTempo.length; i++) {
+        const cur = dedupTempo[i];
+        if (i > 0) {
+          const prev = dedupTempo[i - 1];
+          accSec += ((cur.tick - prev.tick) / ppq) * (prev.usPerBeat / 1e6);
+        }
+        tempoSegs.push({ tick: cur.tick, sec: accSec, usPerBeat: cur.usPerBeat });
+      }
+
+      function tickToSec(tk) {
+        let lo = 0, hi = tempoSegs.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (tempoSegs[mid].tick <= tk) lo = mid;
+          else hi = mid - 1;
+        }
+        const seg = tempoSegs[lo];
+        return seg.sec + ((tk - seg.tick) / ppq) * (seg.usPerBeat / 1e6);
+      }
+
+      // Detect if file natively has 3 note-bearing tracks for direct stave assignment
+      const noteTrackIds = [...new Set(rawNotes.map((n) => n.trackIdx))].sort((a, b) => a - b);
+      const useTrackStaves = noteTrackIds.length === 3;
+      const trackToStave = new Map();
+      if (useTrackStaves) {
+        // Order tracks by average pitch: lowest = Stave 0, mid = Stave 1, highest = Stave 2
+        const avgByTrack = noteTrackIds.map((id) => {
+          const arr = rawNotes.filter((n) => n.trackIdx === id);
+          const avg = arr.reduce((s, x) => s + x.m, 0) / arr.length;
+          return { id, avg };
+        }).sort((a, b) => a.avg - b.avg);
+        avgByTrack.forEach((item, idx) => trackToStave.set(item.id, idx));
+      }
+
+      const notes = [];
+      let maxEnd = 0;
+      for (const rn of rawNotes) {
+        if (rn.m < MIN_MIDI || rn.m > MAX_MIDI) continue;
+        const t = tickToSec(rn.onTick);
+        const end = tickToSec(rn.offTick);
+        const d = Math.max(0.05, end - t);
+        const s = useTrackStaves
+          ? trackToStave.get(rn.trackIdx)
+          : (rn.m <= 53 ? 0 : (rn.m <= 71 ? 1 : 2));
+        notes.push({ t, d, m: rn.m, v: clamp(rn.v, 0.08, 1.0), s });
+        if (t + d > maxEnd) maxEnd = t + d;
+      }
+
+      notes.sort((a, b) => a.t - b.t || a.m - b.m);
+      const pedals = rawPedals
+        .map((p) => ({ t: tickToSec(p.tick), down: p.down }))
+        .sort((a, b) => a.t - b.t);
+
+      const duration = Math.max(4, maxEnd + 1.2);
+      const secCount = Math.min(6, Math.max(2, Math.round(duration / 14)));
+      const sections = [];
+      for (let i = 0; i < secCount; i++) {
+        const st = (duration / secCount) * i;
+        sections.push({
+          id: 'part-' + i,
+          title: `Passage ${i + 1} of ${secCount}`,
+          short: `Part ${i + 1}`,
+          desc: `Imported MIDI · ${formatTime(st)}`,
+          start: st,
+          measureStart: Math.floor(st / 0.81) + 1,
+          dyn: 'MIDI'
+        });
+      }
+
+      return {
+        title: detectedTitle,
+        isMural: false,
+        duration,
+        barDuration: 0.81,
+        notes,
+        pedals,
+        sections
+      };
+    }
+
+    /* =========================================================================
+       5. HARDWARE-CLOCK LOOKAHEAD SCHEDULER (25ms tick / 100ms lookahead)
+    ========================================================================= */
+    class LookaheadScheduler {
+      constructor(engine) {
+        this.engine = engine;
+        this.score = buildMuralScarboScore();
+        this.isPlaying = false;
+        this.speed = 1.0;
+        this.loopPiece = false;
+        this.loopA = null;
+        this.loopB = null;
+
+        // Playback timeline anchors
+        this.anchorAudioTime = 0;
+        this.anchorScoreTime = 0;
+        this.pausedScoreTime = 0;
+
+        this.nextNoteIdx = 0;
+        this.nextPedalIdx = 0;
+        this.timerId = null;
+
+        this.LOOKAHEAD_SEC = 0.11;
+        this.TICK_MS = 25;
+
+        this.onStateChange = null;
+        this.onNoteScheduled = null;
+      }
+
+      loadScore(newScore) {
+        this.stop();
+        this.score = newScore;
+        this.loopA = null;
+        this.loopB = null;
+        this.pausedScoreTime = 0;
+        this._syncIndices(0);
+        if (this.onStateChange) this.onStateChange();
+      }
+
+      getScoreTime() {
+        if (!this.isPlaying || !this.engine.ctx) return this.pausedScoreTime;
+        const elapsed = (this.engine.ctx.currentTime - this.anchorAudioTime) * this.speed;
+        return clamp(this.anchorScoreTime + elapsed, 0, this.score.duration);
+      }
+
+      _syncIndices(scoreTime) {
+        const notes = this.score.notes;
+        let lo = 0, hi = notes.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (notes[mid].t < scoreTime - 0.001) lo = mid + 1;
+          else hi = mid;
+        }
+        this.nextNoteIdx = lo;
+
+        const pedals = this.score.pedals;
+        let pIdx = 0;
+        let lastPedal = false;
+        while (pIdx < pedals.length && pedals[pIdx].t <= scoreTime) {
+          lastPedal = pedals[pIdx].down;
+          pIdx++;
+        }
+        this.nextPedalIdx = pIdx;
+        this.engine.setScorePedal(lastPedal);
+      }
+
+      play() {
+        this.engine.ensureInit();
+        if (this.isPlaying) return;
+        if (this.pausedScoreTime >= this.score.duration - 0.05) {
+          this.pausedScoreTime = 0;
+        }
+        this.isPlaying = true;
+        this.anchorScoreTime = this.pausedScoreTime;
+        this.anchorAudioTime = this.engine.ctx.currentTime + 0.02;
+        this._syncIndices(this.anchorScoreTime);
+
+        this._tick();
+        this.timerId = setInterval(() => this._tick(), this.TICK_MS);
+        if (this.onStateChange) this.onStateChange();
+      }
+
+      pause() {
+        if (!this.isPlaying) return;
+        this.pausedScoreTime = this.getScoreTime();
+        this.isPlaying = false;
+        if (this.timerId) {
+          clearInterval(this.timerId);
+          this.timerId = null;
+        }
+        this.engine.stopAllScoreVoices();
+        if (this.onStateChange) this.onStateChange();
+      }
+
+      stop() {
+        this.isPlaying = false;
+        if (this.timerId) {
+          clearInterval(this.timerId);
+          this.timerId = null;
+        }
+        this.pausedScoreTime = 0;
+        this.anchorScoreTime = 0;
+        this.engine.stopAllScoreVoices();
+        this._syncIndices(0);
+        if (this.onStateChange) this.onStateChange();
+      }
+
+      seek(targetScoreTime) {
+        const clamped = clamp(targetScoreTime, 0, this.score.duration);
+        const wasPlaying = this.isPlaying;
+        if (wasPlaying) {
+          this.engine.stopAllScoreVoices();
+          this.anchorScoreTime = clamped;
+          this.anchorAudioTime = this.engine.ctx.currentTime + 0.015;
+          this._syncIndices(clamped);
+        } else {
+          this.pausedScoreTime = clamped;
+          this._syncIndices(clamped);
+        }
+        if (this.onStateChange) this.onStateChange();
+      }
+
+      setSpeed(newSpeed) {
+        const s = clamp(newSpeed, 0.4, 1.5);
+        if (this.isPlaying && this.engine.ctx) {
+          const curScore = this.getScoreTime();
+          this.anchorScoreTime = curScore;
+          this.anchorAudioTime = this.engine.ctx.currentTime;
+        }
+        this.speed = s;
+      }
+
+      _tick() {
+        if (!this.isPlaying || !this.engine.ctx) return;
+
+        const nowAudio = this.engine.ctx.currentTime;
+        const curScore = this.getScoreTime();
+
+        // Check A/B practice loop boundary
+        if (this.loopA !== null && this.loopB !== null && this.loopB > this.loopA + 0.25) {
+          if (curScore >= this.loopB) {
+            this.seek(this.loopA);
+            return;
+          }
+        }
+
+        // Check end of score
+        if (curScore >= this.score.duration) {
+          if (this.loopPiece) {
+            this.seek(0);
+          } else {
+            this.pause();
+            this.pausedScoreTime = this.score.duration;
+            if (this.onStateChange) this.onStateChange();
+          }
+          return;
+        }
+
+        const horizonAudio = nowAudio + this.LOOKAHEAD_SEC;
+        const horizonScore = this.anchorScoreTime + (horizonAudio - this.anchorAudioTime) * this.speed;
+
+        // Chronological merge-step so CC64 pedal state always matches exact note onset order
+        const pedals = this.score.pedals;
+        const notes = this.score.notes;
+        while (true) {
+          const hasPed = this.nextPedalIdx < pedals.length && pedals[this.nextPedalIdx].t <= horizonScore;
+          const hasNote = this.nextNoteIdx < notes.length && notes[this.nextNoteIdx].t <= horizonScore;
+          if (!hasPed && !hasNote) break;
+
+          if (hasPed && (!hasNote || pedals[this.nextPedalIdx].t <= notes[this.nextNoteIdx].t)) {
+            const p = pedals[this.nextPedalIdx++];
+            const whenAudio = this.anchorAudioTime + (p.t - this.anchorScoreTime) / this.speed;
+            this.engine.setScorePedal(p.down, whenAudio);
+          } else {
+            const n = notes[this.nextNoteIdx++];
+            const whenAudio = this.anchorAudioTime + (n.t - this.anchorScoreTime) / this.speed;
+            const scaledDur = n.d / this.speed;
+            this.engine.triggerNote({
+              midi: n.m,
+              velocity: n.v,
+              when: whenAudio,
+              durationSec: scaledDur,
+              stave: n.s,
+              isLive: false
+            });
+            if (this.onNoteScheduled) this.onNoteScheduled(n, whenAudio);
+          }
+        }
+      }
+    }
+
+    /* =========================================================================
+       6. UI STATE, LIVE PLAYABLE PIANO & 60 FPS VISUALIZER RENDERER
+    ========================================================================= */
+    const engine = new ConcertGrandEngine();
+    const scheduler = new LookaheadScheduler(engine);
+
+    // DOM Elements
+    const waterfallCanvas = document.getElementById('waterfallCanvas');
+    const pianoCanvas     = document.getElementById('pianoCanvas');
+    const timelineCanvas  = document.getElementById('timelineCanvas');
+    const fftCanvas       = document.getElementById('fftCanvas');
+
+    const wfCtx = waterfallCanvas.getContext('2d');
+    const pkCtx = pianoCanvas.getContext('2d');
+    const tlCtx = timelineCanvas.getContext('2d');
+    const fftCtx = fftCanvas.getContext('2d');
+
+    const playOverlay      = document.getElementById('playOverlay');
+    const heroPlayBtn      = document.getElementById('heroPlayBtn');
+    const playPauseBtn     = document.getElementById('playPauseBtn');
+    const stopBtn          = document.getElementById('stopBtn');
+    const loopPieceBtn     = document.getElementById('loopPieceBtn');
+    const livePedalBtn     = document.getElementById('livePedalBtn');
+    const setABtn          = document.getElementById('setABtn');
+    const setBBtn          = document.getElementById('setBBtn');
+    const clearABBtn       = document.getElementById('clearABBtn');
+    const abStatus         = document.getElementById('abStatus');
+    const scrubberWrap     = document.getElementById('scrubberWrap');
+    const timeReadout      = document.getElementById('timeReadout');
+    const sectionChipsEl   = document.getElementById('sectionChips');
+
+    const hudSectionTitle  = document.getElementById('hudSectionTitle');
+    const hudSectionDesc   = document.getElementById('hudSectionDesc');
+    const schmittitoBanner = document.getElementById('schmittitoBanner');
+    const hudDynamic       = document.getElementById('hudDynamic');
+    const hudMeasure       = document.getElementById('hudMeasure');
+    const pedalLamp        = document.getElementById('pedalLamp');
+    const hudVoices        = document.getElementById('hudVoices');
+    const voiceBarFill     = document.getElementById('voiceBarFill');
+    const beatDots         = [document.getElementById('beat0'), document.getElementById('beat1'), document.getElementById('beat2')];
+
+    const pieceTitleEl     = document.getElementById('pieceTitle');
+    const sourceBadgeEl    = document.getElementById('sourceBadge');
+    const noteCountLabel   = document.getElementById('noteCountLabel');
+    const liveNoteBadge    = document.getElementById('liveNoteBadge');
+    const octaveReadout    = document.getElementById('octaveReadout');
+
+    const tempoSlider      = document.getElementById('tempoSlider');
+    const tempoVal         = document.getElementById('tempoVal');
+    const reverbSlider     = document.getElementById('reverbSlider');
+    const reverbVal        = document.getElementById('reverbVal');
+    const brightSlider     = document.getElementById('brightSlider');
+    const brightVal        = document.getElementById('brightVal');
+    const volSlider        = document.getElementById('volSlider');
+    const volVal           = document.getElementById('volVal');
+
+    const importMidiBtn    = document.getElementById('importMidiBtn');
+    const exportMidiBtn    = document.getElementById('exportMidiBtn');
+    const resetMuralBtn    = document.getElementById('resetMuralBtn');
+    const midiFileInput    = document.getElementById('midiFileInput');
+    const aboutBtn         = document.getElementById('aboutBtn');
+    const aboutModal       = document.getElementById('aboutModal');
+    const closeAboutBtn    = document.getElementById('closeAboutBtn');
+    const dropZone         = document.getElementById('dropZone');
+    const toastEl          = document.getElementById('toast');
+
+    // Visual spark particles & live keyboard state
+    const sparks = [];
+    const liveHeldKeys = new Map(); // id (keyCode or pointerId) -> { midi, voice }
+    let baseOctave = 4; // C4
+    let currentDynamic = 'ppp';
+    let lastDynamicDecay = 0;
+    let toastTimer = null;
+    let timelineDensityBins = [];
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+    }
+
+    // Track scheduled notes for visual sparks & dynamic marking telemetry
+    scheduler.onNoteScheduled = (note) => {
+      currentDynamic = velocityToDynamic(note.v);
+      lastDynamicDecay = performance.now();
+      if (engine.isStaveAudible(note.s)) {
+        const g = KEY_GEO.get(note.m);
+        if (g && sparks.length < 70) {
+          sparks.push({
+            xNorm: g.cx,
+            y: 1.0,
+            vx: (Math.random() - 0.5) * 0.0022,
+            vy: -(0.006 + note.v * 0.012),
+            life: 1.0,
+            color: STAVE_COLORS[note.s],
+            size: 1.8 + note.v * 2.6
+          });
+        }
+      }
+    };
+
+    // High-DPI Canvas Resize Helper
+    function resizeCanvases() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const list = [
+        [waterfallCanvas, waterfallCanvas.clientWidth, waterfallCanvas.clientHeight],
+        [pianoCanvas, pianoCanvas.clientWidth, pianoCanvas.clientHeight],
+        [timelineCanvas, scrubberWrap.clientWidth, scrubberWrap.clientHeight],
+        [fftCanvas, fftCanvas.clientWidth, fftCanvas.clientHeight]
+      ];
+      for (const [cv, w, h] of list) {
+        if (w > 0 && h > 0) {
+          cv.width = Math.round(w * dpr);
+          cv.height = Math.round(h * dpr);
+          const ctx = cv.getContext('2d');
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      }
+    }
+
+    function computeTimelineDensity() {
+      const bins = new Float32Array(160);
+      const dur = Math.max(1, scheduler.score.duration);
+      for (const n of scheduler.score.notes) {
+        const idx = clamp(Math.floor((n.t / dur) * bins.length), 0, bins.length - 1);
+        bins[idx] += n.v;
+      }
+      let mx = 0.001;
+      for (let i = 0; i < bins.length; i++) if (bins[i] > mx) mx = bins[i];
+      timelineDensityBins = Array.from(bins, (v) => v / mx);
+    }
+
+    function renderSectionChips() {
+      sectionChipsEl.innerHTML = '';
+      scheduler.score.sections.forEach((sec, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'section-chip';
+        btn.dataset.sectionIdx = String(idx);
+        btn.innerHTML = `
+          <span class="chip-title">${sec.short}${sec.easterEgg ? ' ★' : ''}</span>
+          <span class="chip-meta"><span>${formatTime(sec.start)}</span><span>${sec.dyn}</span></span>
+        `;
+        btn.addEventListener('click', () => {
+          scheduler.seek(sec.start);
+          if (!scheduler.isPlaying) scheduler.play();
+        });
+        sectionChipsEl.appendChild(btn);
+      });
+    }
+
+    function updateMetadataUI() {
+      const sc = scheduler.score;
+      if (sc.isMural) {
+        pieceTitleEl.innerHTML = 'Maurice Ravel — <em>Scarbo</em>';
+        sourceBadgeEl.textContent = 'Mural 3-Stave Score';
+        resetMuralBtn.classList.add('hidden');
+      } else {
+        pieceTitleEl.textContent = sc.title;
+        sourceBadgeEl.textContent = 'Imported MIDI';
+        resetMuralBtn.classList.remove('hidden');
+      }
+      noteCountLabel.textContent = `${sc.notes.length} notes · ${sc.pedals.length} CC64`;
+      computeTimelineDensity();
+      renderSectionChips();
+      updateTransportUI();
+    }
+
+    function updateTransportUI() {
+      if (scheduler.isPlaying) {
+        playPauseBtn.textContent = '❚❚ Pause';
+        playOverlay.classList.add('hidden');
+      } else {
+        playPauseBtn.textContent = '▶ Play';
+      }
+      loopPieceBtn.classList.toggle('active-toggle', scheduler.loopPiece);
+      livePedalBtn.classList.toggle('active-toggle', engine.livePedalDown);
+
+      if (scheduler.loopA !== null && scheduler.loopB !== null) {
+        abStatus.textContent = `A ${formatTime(scheduler.loopA)} ⇄ B ${formatTime(scheduler.loopB)}`;
+      } else if (scheduler.loopA !== null) {
+        abStatus.textContent = `A ${formatTime(scheduler.loopA)} · set B`;
+      } else {
+        abStatus.textContent = 'A/B Off';
+      }
+    }
+
+    scheduler.onStateChange = updateTransportUI;
+
+    /* =========================================================================
+       7. RENDER LOOP (READ-ONLY CLOCK: WATERFALL + 88-KEY PIANO + TIMELINE + FFT)
+    ========================================================================= */
+    const fftData = new Uint8Array(128);
+
+    function drawWaterfall(nowScore, activeMap) {
+      const w = waterfallCanvas.clientWidth;
+      const h = waterfallCanvas.clientHeight;
+      if (!w || !h) return;
+
+      // Deep concert obsidian gradient background
+      const bg = wfCtx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#07090f');
+      bg.addColorStop(1, '#0e1320');
+      wfCtx.fillStyle = bg;
+      wfCtx.fillRect(0, 0, w, h);
+
+      // Subtle octave vertical guide lines on every C
+      wfCtx.lineWidth = 1;
+      for (let m = MIN_MIDI; m <= MAX_MIDI; m++) {
+        if (m % 12 === 0) {
+          const g = KEY_GEO.get(m);
+          const x = g.x * w;
+          wfCtx.strokeStyle = 'rgba(255,255,255,0.065)';
+          wfCtx.beginPath();
+          wfCtx.moveTo(x, 0);
+          wfCtx.lineTo(x, h);
+          wfCtx.stroke();
+        }
+      }
+
+      // Visible lookahead time window in seconds (scales smoothly with tempo)
+      const windowSec = 3.2;
+      const pxPerSec = h / windowSec;
+
+      // Horizontal 3/8 measure grid lines scrolling down
+      const barDur = scheduler.score.barDuration || 0.81;
+      const firstBar = Math.floor(nowScore / barDur);
+      const lastBar = Math.ceil((nowScore + windowSec) / barDur);
+      wfCtx.font = '10px ui-monospace, monospace';
+      for (let b = firstBar; b <= lastBar; b++) {
+        const bt = b * barDur;
+        const y = h - (bt - nowScore) * pxPerSec;
+        if (y < 0 || y > h) continue;
+        wfCtx.strokeStyle = b % 4 === 0 ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.035)';
+        wfCtx.beginPath();
+        wfCtx.moveTo(0, y);
+        wfCtx.lineTo(w, y);
+        wfCtx.stroke();
+        if (b >= 0 && b % 4 === 0) {
+          wfCtx.fillStyle = 'rgba(164,176,198,0.35)';
+          wfCtx.fillText('M.' + (b + 1), 6, y - 3);
+        }
+      }
+
+      // Sustain pedal glow strip along bottom hit-line
+      if (engine.isPedalDown) {
+        const pg = wfCtx.createLinearGradient(0, h - 22, 0, h);
+        pg.addColorStop(0, 'rgba(245,158,11,0)');
+        pg.addColorStop(1, 'rgba(245,158,11,0.22)');
+        wfCtx.fillStyle = pg;
+        wfCtx.fillRect(0, h - 22, w, 22);
+      }
+
+      // Binary search first potentially visible note
+      const notes = scheduler.score.notes;
+      const minStart = nowScore - 4.0;
+      const maxStart = nowScore + windowSec + 0.1;
+
+      let lo = 0, hi = notes.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (notes[mid].t < minStart) lo = mid + 1;
+        else hi = mid;
+      }
+
+      for (let i = lo; i < notes.length; i++) {
+        const n = notes[i];
+        if (n.t > maxStart) break;
+        const endT = n.t + n.d;
+        if (endT < nowScore) continue;
+
+        const audible = engine.isStaveAudible(n.s);
+        const g = KEY_GEO.get(n.m);
+        if (!g) continue;
+
+        const yBot = h - (n.t - nowScore) * pxPerSec;
+        const yTop = h - (endT - nowScore) * pxPerSec;
+        const barH = Math.max(4, yBot - yTop);
+        const pad = g.black ? 0.5 : 1.0;
+        const x = g.x * w + pad;
+        const bw = Math.max(2.5, g.w * w - pad * 2);
+
+        const isActive = nowScore >= n.t && nowScore <= endT;
+        if (isActive && audible) {
+          const prev = activeMap.get(n.m);
+          if (!prev || n.v >= prev.v) {
+            activeMap.set(n.m, { stave: n.s, v: n.v, live: false });
+          }
+        }
+
+        wfCtx.save();
+        wfCtx.globalAlpha = audible ? (0.48 + n.v * 0.52) : 0.12;
+        wfCtx.fillStyle = STAVE_COLORS[n.s];
+        if (isActive && audible) {
+          wfCtx.shadowColor = STAVE_GLOWS[n.s];
+          wfCtx.shadowBlur = 14;
+        }
+        const r = Math.min(4, bw * 0.45, barH * 0.45);
+        wfCtx.beginPath();
+        wfCtx.roundRect(x, yTop, bw, barH, r);
+        wfCtx.fill();
+
+        // Crisp bright leading edge on striking notes
+        if (audible) {
+          wfCtx.fillStyle = 'rgba(255,255,255,0.45)';
+          wfCtx.fillRect(x + 1, Math.min(h - 2, yBot - 2.5), Math.max(1, bw - 2), 2);
+        }
+        wfCtx.restore();
+      }
+
+      // Draw & advance subtle impact sparks
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.xNorm += sp.vx;
+        sp.y += sp.vy;
+        sp.life -= 0.032;
+        if (sp.life <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        wfCtx.save();
+        wfCtx.globalAlpha = sp.life * 0.85;
+        wfCtx.fillStyle = sp.color;
+        wfCtx.beginPath();
+        wfCtx.arc(sp.xNorm * w, sp.y * h, sp.size * sp.life, 0, Math.PI * 2);
+        wfCtx.fill();
+        wfCtx.restore();
+      }
+    }
+
+    function drawPiano(activeMap) {
+      const w = pianoCanvas.clientWidth;
+      const h = pianoCanvas.clientHeight;
+      if (!w || !h) return;
+
+      pkCtx.clearRect(0, 0, w, h);
+      pkCtx.fillStyle = '#090b10';
+      pkCtx.fillRect(0, 0, w, h);
+
+      // Merge live played notes into active map
+      for (const item of liveHeldKeys.values()) {
+        activeMap.set(item.midi, { stave: 2, v: 0.9, live: true });
+      }
+
+      // Pass 1: White Keys
+      for (let m = MIN_MIDI; m <= MAX_MIDI; m++) {
+        if (isBlackKey(m)) continue;
+        const g = KEY_GEO.get(m);
+        const x = g.x * w;
+        const kw = g.w * w;
+        const act = activeMap.get(m);
+
+        const grad = pkCtx.createLinearGradient(0, 0, 0, h);
+        if (act) {
+          const col = act.live ? '#38bdf8' : STAVE_COLORS[act.stave];
+          grad.addColorStop(0, col);
+          grad.addColorStop(1, '#ffffff');
+        } else {
+          grad.addColorStop(0, '#dfe5ef');
+          grad.addColorStop(0.12, '#f6f8fc');
+          grad.addColorStop(1, '#cdd5e4');
+        }
+
+        pkCtx.fillStyle = grad;
+        pkCtx.fillRect(x + 0.5, 0, Math.max(1, kw - 1), h - 1);
+
+        // Octave C labels
+        if (m % 12 === 0) {
+          pkCtx.fillStyle = act ? '#090b10' : '#58647c';
+          pkCtx.font = 'bold 9px ui-monospace, monospace';
+          pkCtx.textAlign = 'center';
+          pkCtx.fillText('C' + (Math.floor(m / 12) - 1), x + kw * 0.5, h - 6);
+        }
+      }
+
+      // Pass 2: Black Keys
+      const bh = h * 0.62;
+      for (let m = MIN_MIDI; m <= MAX_MIDI; m++) {
+        if (!isBlackKey(m)) continue;
+        const g = KEY_GEO.get(m);
+        const x = g.x * w;
+        const kw = g.w * w;
+        const act = activeMap.get(m);
+
+        const grad = pkCtx.createLinearGradient(0, 0, 0, bh);
+        if (act) {
+          const col = act.live ? '#38bdf8' : STAVE_COLORS[act.stave];
+          grad.addColorStop(0, col);
+          grad.addColorStop(1, '#1e293b');
+        } else {
+          grad.addColorStop(0, '#272f42');
+          grad.addColorStop(0.85, '#0c0f17');
+          grad.addColorStop(1, '#1b2232');
+        }
+
+        pkCtx.fillStyle = grad;
+        pkCtx.beginPath();
+        pkCtx.roundRect(x, 0, kw, bh, [0, 0, 3, 3]);
+        pkCtx.fill();
+
+        pkCtx.strokeStyle = act ? '#ffffff' : 'rgba(255,255,255,0.12)';
+        pkCtx.lineWidth = 0.8;
+        pkCtx.stroke();
+      }
+    }
+
+    function drawTimeline(nowScore) {
+      const w = scrubberWrap.clientWidth;
+      const h = scrubberWrap.clientHeight;
+      if (!w || !h) return;
+
+      tlCtx.clearRect(0, 0, w, h);
+      tlCtx.fillStyle = '#090c13';
+      tlCtx.fillRect(0, 0, w, h);
+
+      const dur = Math.max(0.1, scheduler.score.duration);
+      const progressX = (nowScore / dur) * w;
+
+      // Dynamic density silhouette bars
+      const n = timelineDensityBins.length;
+      if (n > 0) {
+        const bw = w / n;
+        for (let i = 0; i < n; i++) {
+          const val = timelineDensityBins[i];
+          const bh = Math.max(2, val * (h - 6));
+          const x = i * bw;
+          tlCtx.fillStyle = x <= progressX ? 'rgba(56, 189, 248, 0.58)' : 'rgba(148, 163, 184, 0.22)';
+          tlCtx.fillRect(x, h - bh, Math.max(1, bw - 1), bh);
+        }
+      }
+
+      // Section boundary ticks
+      tlCtx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      tlCtx.lineWidth = 1;
+      for (const sec of scheduler.score.sections) {
+        const sx = (sec.start / dur) * w;
+        tlCtx.beginPath();
+        tlCtx.moveTo(sx, 0);
+        tlCtx.lineTo(sx, h);
+        tlCtx.stroke();
+      }
+
+      // A/B loop highlight region
+      if (scheduler.loopA !== null) {
+        const ax = (scheduler.loopA / dur) * w;
+        if (scheduler.loopB !== null && scheduler.loopB > scheduler.loopA) {
+          const bx = (scheduler.loopB / dur) * w;
+          tlCtx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+          tlCtx.fillRect(ax, 0, bx - ax, h);
+          tlCtx.strokeStyle = '#f59e0b';
+          tlCtx.lineWidth = 1.5;
+          tlCtx.strokeRect(ax, 0.5, bx - ax, h - 1);
+        } else {
+          tlCtx.strokeStyle = '#f59e0b';
+          tlCtx.lineWidth = 2;
+          tlCtx.beginPath();
+          tlCtx.moveTo(ax, 0);
+          tlCtx.lineTo(ax, h);
+          tlCtx.stroke();
+        }
+      }
+
+      // Playhead needle
+      tlCtx.fillStyle = '#ffffff';
+      tlCtx.fillRect(progressX - 1, 0, 2, h);
+    }
+
+    function drawFFT() {
+      const w = fftCanvas.clientWidth;
+      const h = fftCanvas.clientHeight;
+      if (!w || !h) return;
+
+      fftCtx.fillStyle = '#07090d';
+      fftCtx.fillRect(0, 0, w, h);
+
+      if (!engine.analyser) return;
+      engine.analyser.getByteFrequencyData(fftData);
+
+      const bars = 28;
+      const bw = w / bars;
+      for (let i = 0; i < bars; i++) {
+        const v = fftData[i * 2] / 255;
+        const bh = Math.max(1, v * (h - 2));
+        fftCtx.fillStyle = i < 9 ? '#f59e0b' : (i < 19 ? '#06b6d4' : '#a855f7');
+        fftCtx.fillRect(i * bw + 0.5, h - bh, Math.max(1, bw - 1.5), bh);
+      }
+    }
+
+    function updateHUD(nowScore) {
+      timeReadout.textContent = `${formatTime(nowScore)} / ${formatTime(scheduler.score.duration)}`;
+
+      // Active section lookup
+      const secs = scheduler.score.sections;
+      let curIdx = 0;
+      for (let i = secs.length - 1; i >= 0; i--) {
+        if (nowScore >= secs[i].start - 0.05) {
+          curIdx = i;
+          break;
+        }
+      }
+      const sec = secs[curIdx];
+      if (sec) {
+        hudSectionTitle.textContent = sec.title;
+        hudSectionDesc.textContent = sec.desc;
+        schmittitoBanner.classList.toggle('visible', !!sec.easterEgg && scheduler.score.isMural);
+      }
+
+      // Highlight active section chip
+      const chips = sectionChipsEl.children;
+      for (let i = 0; i < chips.length; i++) {
+        chips[i].classList.toggle('active', i === curIdx);
+      }
+
+      // Measure & 3/8 beat indicator
+      const barDur = scheduler.score.barDuration || 0.81;
+      const measureNum = Math.floor(nowScore / barDur) + 1;
+      const beatIdx = Math.floor(((nowScore % barDur) / barDur) * 3) % 3;
+      hudMeasure.textContent = 'M. ' + String(measureNum).padStart(2, '0');
+      for (let b = 0; b < 3; b++) {
+        beatDots[b].classList.toggle('on', scheduler.isPlaying && b === beatIdx);
+      }
+
+      // Dynamic mark, Pedal lamp, Voice meter
+      if (performance.now() - lastDynamicDecay > 1800 && !scheduler.isPlaying) {
+        hudDynamic.textContent = '—';
+      } else {
+        hudDynamic.textContent = currentDynamic;
+      }
+
+      pedalLamp.classList.toggle('on', engine.isPedalDown);
+      const vc = engine.getActiveVoiceCount();
+      hudVoices.textContent = `${vc}/${engine.maxVoices}`;
+      voiceBarFill.style.width = `${Math.min(100, (vc / engine.maxVoices) * 100)}%`;
+    }
+
+    function frameLoop() {
+      const nowScore = scheduler.getScoreTime();
+      const activeMap = new Map();
+      drawWaterfall(nowScore, activeMap);
+      drawPiano(activeMap);
+      drawTimeline(nowScore);
+      drawFFT();
+      updateHUD(nowScore);
+      requestAnimationFrame(frameLoop);
+    }
+
+    /* =========================================================================
+       8. INTERACTIVE 88-KEY PIANO (MOUSE DRAG, TOUCH & COMPUTER KEYBOARD)
+    ========================================================================= */
+    function hitTestPianoKey(clientX, clientY) {
+      const rect = pianoCanvas.getBoundingClientRect();
+      const nx = (clientX - rect.left) / rect.width;
+      const ny = (clientY - rect.top) / rect.height;
+      if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return null;
+
+      // Check black keys first if inside top 62% of keyboard
+      if (ny <= 0.63) {
+        for (let m = MIN_MIDI; m <= MAX_MIDI; m++) {
+          if (!isBlackKey(m)) continue;
+          const g = KEY_GEO.get(m);
+          if (nx >= g.x && nx <= g.x + g.w) return m;
+        }
+      }
+      // Otherwise white keys
+      for (let m = MIN_MIDI; m <= MAX_MIDI; m++) {
+        if (isBlackKey(m)) continue;
+        const g = KEY_GEO.get(m);
+        if (nx >= g.x && nx <= g.x + g.w) return m;
+      }
+      return null;
+    }
+
+    function pressLiveKey(id, midi, velocity = 0.72) {
+      if (midi < MIN_MIDI || midi > MAX_MIDI) return;
+      const prev = liveHeldKeys.get(id);
+      if (prev && prev.midi === midi) return;
+      if (prev) engine.releaseLiveVoice(prev.voice);
+
+      const voice = engine.triggerNote({ midi, velocity, stave: 2, isLive: true });
+      liveHeldKeys.set(id, { midi, voice });
+      liveNoteBadge.textContent = midiToName(midi);
+      currentDynamic = velocityToDynamic(velocity);
+      lastDynamicDecay = performance.now();
+    }
+
+    function releaseLiveKey(id) {
+      const prev = liveHeldKeys.get(id);
+      if (!prev) return;
+      engine.releaseLiveVoice(prev.voice);
+      liveHeldKeys.delete(id);
+      if (liveHeldKeys.size === 0) liveNoteBadge.textContent = 'Ready';
+    }
+
+    // Pointer events for click + smooth glissando + multi-touch
+    pianoCanvas.addEventListener('pointerdown', (e) => {
+      pianoCanvas.setPointerCapture(e.pointerId);
+      const midi = hitTestPianoKey(e.clientX, e.clientY);
+      if (midi !== null) pressLiveKey('ptr-' + e.pointerId, midi, 0.76);
     });
+
+    pianoCanvas.addEventListener('pointermove', (e) => {
+      if (!liveHeldKeys.has('ptr-' + e.pointerId)) return;
+      const midi = hitTestPianoKey(e.clientX, e.clientY);
+      if (midi !== null) pressLiveKey('ptr-' + e.pointerId, midi, 0.72);
+    });
+
+    const endPointer = (e) => releaseLiveKey('ptr-' + e.pointerId);
+    pianoCanvas.addEventListener('pointerup', endPointer);
+    pianoCanvas.addEventListener('pointercancel', endPointer);
+
+    // Computer Keyboard Piano Map (Lower octave: Z..M, Upper octave: Q..P)
+    const KEY_TO_SEMITONE = {
+      'KeyZ': 0,  'KeyS': 1,  'KeyX': 2,  'KeyD': 3,  'KeyC': 4,
+      'KeyV': 5,  'KeyG': 6,  'KeyB': 7,  'KeyH': 8,  'KeyN': 9,
+      'KeyJ': 10, 'KeyM': 11,
+      'KeyQ': 12, 'Digit2': 13, 'KeyW': 14, 'Digit3': 15, 'KeyE': 16,
+      'KeyR': 17, 'Digit5': 18, 'KeyT': 19, 'Digit6': 20, 'KeyY': 21,
+      'Digit7': 22, 'KeyU': 23, 'KeyI': 24, 'Digit9': 25, 'KeyO': 26,
+      'Digit0': 27, 'KeyP': 28
+    };
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (scheduler.isPlaying) scheduler.pause();
+        else scheduler.play();
+        return;
+      }
+      if (e.key === 'Shift') {
+        engine.setLivePedal(true);
+        updateTransportUI();
+        return;
+      }
+      if (e.code === 'BracketLeft') {
+        baseOctave = clamp(baseOctave - 1, 1, 6);
+        octaveReadout.textContent = 'C' + baseOctave;
+        return;
+      }
+      if (e.code === 'BracketRight') {
+        baseOctave = clamp(baseOctave + 1, 1, 6);
+        octaveReadout.textContent = 'C' + baseOctave;
+        return;
+      }
+      if (!e.repeat && Object.prototype.hasOwnProperty.call(KEY_TO_SEMITONE, e.code)) {
+        const midi = (baseOctave + 1) * 12 + KEY_TO_SEMITONE[e.code];
+        pressLiveKey('kbd-' + e.code, midi, 0.75);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'Shift') {
+        engine.setLivePedal(false);
+        updateTransportUI();
+        return;
+      }
+      if (Object.prototype.hasOwnProperty.call(KEY_TO_SEMITONE, e.code)) {
+        releaseLiveKey('kbd-' + e.code);
+      }
+    });
+
+    /* =========================================================================
+       9. CONTROLS, SCRUBBER, STAVE MIXER & MIDI IMPORT/EXPORT BINDINGS
+    ========================================================================= */
+    heroPlayBtn.addEventListener('click', () => scheduler.play());
+
+    playPauseBtn.addEventListener('click', () => {
+      if (scheduler.isPlaying) scheduler.pause();
+      else scheduler.play();
+    });
+
+    stopBtn.addEventListener('click', () => {
+      scheduler.stop();
+      playOverlay.classList.remove('hidden');
+    });
+
+    loopPieceBtn.addEventListener('click', () => {
+      scheduler.loopPiece = !scheduler.loopPiece;
+      updateTransportUI();
+    });
+
+    livePedalBtn.addEventListener('click', () => {
+      engine.setLivePedal(!engine.livePedalDown);
+      updateTransportUI();
+    });
+
+    // A/B Practice Loop
+    setABtn.addEventListener('click', () => {
+      scheduler.loopA = scheduler.getScoreTime();
+      if (scheduler.loopB !== null && scheduler.loopB <= scheduler.loopA) scheduler.loopB = null;
+      updateTransportUI();
+      showToast(`Loop point A set at ${formatTime(scheduler.loopA)}`);
+    });
+
+    setBBtn.addEventListener('click', () => {
+      const now = scheduler.getScoreTime();
+      if (scheduler.loopA === null) {
+        scheduler.loopA = 0;
+      }
+      if (now <= scheduler.loopA + 0.25) {
+        showToast('Point B must be after Point A');
+        return;
+      }
+      scheduler.loopB = now;
+      updateTransportUI();
+      showToast(`A/B loop active: ${formatTime(scheduler.loopA)} → ${formatTime(scheduler.loopB)}`);
+    });
+
+    clearABBtn.addEventListener('click', () => {
+      scheduler.loopA = null;
+      scheduler.loopB = null;
+      updateTransportUI();
+    });
+
+    // Scrubber Dragging
+    let isScrubbing = false;
+    function seekFromPointer(e) {
+      const rect = scrubberWrap.getBoundingClientRect();
+      const frac = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+      scheduler.seek(frac * scheduler.score.duration);
+    }
+
+    scrubberWrap.addEventListener('pointerdown', (e) => {
+      isScrubbing = true;
+      scrubberWrap.setPointerCapture(e.pointerId);
+      seekFromPointer(e);
+    });
+    scrubberWrap.addEventListener('pointermove', (e) => {
+      if (isScrubbing) seekFromPointer(e);
+    });
+    scrubberWrap.addEventListener('pointerup', () => { isScrubbing = false; });
+    scrubberWrap.addEventListener('pointercancel', () => { isScrubbing = false; });
+
+    // 3-Stave Solo / Mute Controls
+    document.querySelectorAll('[data-stave-mute]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const s = parseInt(btn.dataset.staveMute, 10);
+        engine.staveMute[s] = !engine.staveMute[s];
+        btn.classList.toggle('muted', engine.staveMute[s]);
+      });
+    });
+
+    document.querySelectorAll('[data-stave-solo]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const s = parseInt(btn.dataset.staveSolo, 10);
+        engine.staveSolo[s] = !engine.staveSolo[s];
+        btn.classList.toggle('soloed', engine.staveSolo[s]);
+      });
+    });
+
+    // Audio Engine Sliders
+    tempoSlider.addEventListener('input', () => {
+      const v = parseFloat(tempoSlider.value);
+      tempoVal.textContent = v.toFixed(2) + 'x';
+      scheduler.setSpeed(v);
+    });
+
+    reverbSlider.addEventListener('input', () => {
+      const v = parseInt(reverbSlider.value, 10);
+      reverbVal.textContent = v + '%';
+      engine.setReverbMix(v / 100);
+    });
+
+    brightSlider.addEventListener('input', () => {
+      const v = parseInt(brightSlider.value, 10);
+      brightVal.textContent = v + '%';
+      engine.setBrightness(v / 100);
+    });
+
+    volSlider.addEventListener('input', () => {
+      const v = parseInt(volSlider.value, 10);
+      volVal.textContent = v + '%';
+      engine.setVolume(v / 100);
+    });
+
+    // MIDI Export
+    exportMidiBtn.addEventListener('click', () => {
+      try {
+        const bytes = exportScoreToMidiBytes(scheduler.score);
+        const blob = new Blob([bytes], { type: 'audio/midi' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = scheduler.score.isMural ? 'ravel-scarbo-mural.mid' : 'exported-piano-score.mid';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showToast(`Exported ${bytes.length.toLocaleString()} bytes (.mid)`);
+      } catch (err) {
+        showToast('MIDI export failed: ' + err.message);
+      }
+    });
+
+    // MIDI Import (File Picker + Drag & Drop)
+    async function handleMidiFile(file) {
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        const parsed = parseMidiFile(buf, file.name);
+        scheduler.loadScore(parsed);
+        updateMetadataUI();
+        playOverlay.classList.add('hidden');
+        scheduler.play();
+        showToast(`Loaded "${parsed.title}" (${parsed.notes.length} notes)`);
+      } catch (err) {
+        showToast('Could not read MIDI: ' + err.message);
+      }
+    }
+
+    importMidiBtn.addEventListener('click', () => midiFileInput.click());
+    midiFileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) handleMidiFile(e.target.files[0]);
+      midiFileInput.value = '';
+    });
+
+    resetMuralBtn.addEventListener('click', () => {
+      scheduler.loadScore(buildMuralScarboScore());
+      updateMetadataUI();
+      showToast('Restored Schmitt Music Mural — Scarbo score');
+    });
+
+    let dragCounter = 0;
+    window.addEventListener('dragenter', (e) => {
+      e.preventDefault();
+      dragCounter++;
+      dropZone.classList.add('active');
+    });
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('dragleave', () => {
+      dragCounter = Math.max(0, dragCounter - 1);
+      if (dragCounter === 0) dropZone.classList.remove('active');
+    });
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      dropZone.classList.remove('active');
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) handleMidiFile(file);
+    });
+
+    // About Modal
+    aboutBtn.addEventListener('click', () => aboutModal.classList.add('open'));
+    closeAboutBtn.addEventListener('click', () => aboutModal.classList.remove('open'));
+    aboutModal.addEventListener('click', (e) => {
+      if (e.target === aboutModal) aboutModal.classList.remove('open');
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') aboutModal.classList.remove('open');
+    });
+
+    // Boot
+    window.addEventListener('resize', resizeCanvases);
+    resizeCanvases();
+    updateMetadataUI();
+    requestAnimationFrame(frameLoop);
+  })();
   </script>
 </body>
 </html>
