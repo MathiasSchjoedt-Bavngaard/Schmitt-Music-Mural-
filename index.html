@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ravel - Scarbo (Schmitt Music Mural Player)</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #121216;
+      color: #f0f0f5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    .card {
+      background: #1c1c24;
+      border: 1px solid #2e2e3a;
+      border-radius: 12px;
+      padding: 24px 32px;
+      max-width: 520px;
+      width: 100%;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      text-align: center;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.4rem; }
+    p { margin: 0 0 20px; color: #a0a0b5; font-size: 0.9rem; }
+    .controls {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+    button {
+      background: #6c5ce7;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 22px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover { background: #5a4ad1; }
+    button.stop { background: #d63031; }
+    button.stop:hover { background: #b82526; }
+    .tempo-control {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 20px;
+      font-size: 0.9rem;
+      color: #ccc;
+    }
+    #nowPlaying {
+      font-family: monospace;
+      font-size: 1.1rem;
+      color: #00cec9;
+      min-height: 1.5em;
+      margin-bottom: 12px;
+    }
+    canvas {
+      width: 100%;
+      height: 80px;
+      background: #121216;
+      border-radius: 8px;
+      border: 1px solid #2e2e3a;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Maurice Ravel — <em>Scarbo</em></h1>
+    <p>From <em>Gaspard de la nuit</em> (Schmitt Music Mural, Minneapolis)</p>
+
+    <div class="controls">
+      <button id="playBtn">Play</button>
+      <button id="stopBtn" class="stop">Stop</button>
+    </div>
+
+    <div class="tempo-control">
+      <label for="tempo">Speed:</label>
+      <input type="range" id="tempo" min="0.6" max="1.6" step="0.1" value="1.0" />
+      <span id="tempoVal">1.0x</span>
+    </div>
+
+    <div id="nowPlaying">Press Play to start</div>
+    <canvas id="visualizer" width="460" height="80"></canvas>
+  </div>
+
+  <script>
+    let audioCtx = null;
+    let isPlaying = false;
+    let timeouts = [];
+
+    // Convert musical note (e.g., "G#3", "D#5") to frequency in Hz
+    function noteToFreq(note) {
+      const notes = {
+        'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3,
+        'E': 4, 'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8,
+        'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11
+      };
+      const match = note.match(/^([A-G][#b]?)(\d)$/);
+      if (!match) return 440;
+      const semitone = notes[match[1]];
+      const octave = parseInt(match[2], 10);
+      const midi = (octave + 1) * 12 + semitone;
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    // Synthesize a percussive piano-like note using Web Audio API
+    function playPianoNote(note, duration, volume = 0.25) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const freq = noteToFreq(note);
+
+      // Fundamental + 2nd harmonic for richer piano timbre
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq, now);
+
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq * 2, now);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(Math.min(freq * 6, 6000), now);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(freq * 1.5, 400), now + duration);
+
+      // Fast percussive attack, exponential decay
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc1.connect(filter);
+      osc2.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + duration + 0.05);
+      osc2.stop(now + duration + 0.05);
+
+      drawPulse(note, freq);
+    }
+
+    // Simple visual feedback on canvas
+    const canvas = document.getElementById('visualizer');
+    const ctx = canvas.getContext('2d');
+    function drawPulse(note, freq) {
+      ctx.fillStyle = 'rgba(18, 18, 22, 0.35)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const x = Math.min(Math.max(((Math.log2(freq / 55)) / 6) * canvas.width, 10), canvas.width - 10);
+      ctx.fillStyle = '#00cec9';
+      ctx.fillRect(x - 4, 15, 8, 50);
+    }
+
+    // Excerpt inspired by Ravel's "Scarbo" (G# minor / B major, 3/8 scurrying motifs)
+    // Format: { time (sec), notes: [...], dur (sec), vol (0-1), label }
+    const score = [
+      // 1. Eerie low bass rumble (Scarbo lurking in the shadows)
+      { t: 0.0,  notes: ['G#1', 'G#2'], dur: 1.4, vol: 0.30, label: 'Low Bass Pedal (G#1)' },
+      { t: 0.8,  notes: ['A1'],         dur: 0.6, vol: 0.20, label: 'Chromatic Rumble (A1)' },
+      { t: 1.3,  notes: ['G#1'],        dur: 1.2, vol: 0.30, label: 'Low Bass Pedal (G#1)' },
+
+      // 2. Signature darting minor-second motif (D# - E - D#)
+      { t: 1.8,  notes: ['D#4'],        dur: 0.15, vol: 0.22, label: 'Goblin Motif (D#4)' },
+      { t: 1.95, notes: ['E4'],         dur: 0.15, vol: 0.25, label: 'Goblin Motif (E4)' },
+      { t: 2.1,  notes: ['D#4'],        dur: 0.45, vol: 0.22, label: 'Goblin Motif (D#4)' },
+
+      // 3. Rapid repeated-note staccato burst (G#4)
+      { t: 2.7,  notes: ['G#4'],        dur: 0.10, vol: 0.20, label: 'Repeated Notes (G#4)' },
+      { t: 2.82, notes: ['G#4'],        dur: 0.10, vol: 0.22, label: 'Repeated Notes (G#4)' },
+      { t: 2.94, notes: ['G#4'],        dur: 0.10, vol: 0.25, label: 'Repeated Notes (G#4)' },
+      { t: 3.06, notes: ['A4'],         dur: 0.12, vol: 0.28, label: 'Accent (A4)' },
+      { t: 3.18, notes: ['G#4'],        dur: 0.35, vol: 0.22, label: 'Resolve (G#4)' },
+
+      // 4. Sweeping chromatic/diminished 32nd-note arpeggio up the keyboard
+      { t: 3.6,  notes: ['G#2', 'D#3'], dur: 0.4,  vol: 0.28, label: 'Arpeggio Sweep' },
+      { t: 3.72, notes: ['B3'],         dur: 0.2,  vol: 0.22, label: 'Arpeggio Sweep (B3)' },
+      { t: 3.82, notes: ['D#4'],        dur: 0.2,  vol: 0.24, label: 'Arpeggio Sweep (D#4)' },
+      { t: 3.92, notes: ['F#4'],        dur: 0.2,  vol: 0.26, label: 'Arpeggio Sweep (F#4)' },
+      { t: 4.02, notes: ['A4'],         dur: 0.2,  vol: 0.28, label: 'Arpeggio Sweep (A4)' },
+      { t: 4.12, notes: ['C5'],         dur: 0.2,  vol: 0.30, label: 'Arpeggio Sweep (C5)' },
+      { t: 4.22, notes: ['D#5'],        dur: 0.25, vol: 0.32, label: 'Arpeggio Peak (D#5)' },
+      { t: 4.35, notes: ['E5', 'G#5'],  dur: 0.6,  vol: 0.35, label: 'Dissonant Climax (E5 + G#5)' },
+
+      // 5. Frantic descending scurrying figure
+      { t: 5.0,  notes: ['D#5'],        dur: 0.12, vol: 0.26, label: 'Scurrying Descent' },
+      { t: 5.12, notes: ['C#5'],        dur: 0.12, vol: 0.24, label: 'Scurrying Descent' },
+      { t: 5.24, notes: ['B4'],         dur: 0.12, vol: 0.22, label: 'Scurrying Descent' },
+      { t: 5.36, notes: ['A#4'],        dur: 0.12, vol: 0.22, label: 'Scurrying Descent' },
+      { t: 5.48, notes: ['G#4'],        dur: 0.12, vol: 0.24, label: 'Scurrying Descent' },
+      { t: 5.60, notes: ['F##4'],       dur: 0.12, vol: 0.24, label: 'Scurrying Descent (G4)' },
+      { t: 5.72, notes: ['G#4'],        dur: 0.12, vol: 0.26, label: 'Scurrying Descent' },
+      { t: 5.84, notes: ['D#4'],        dur: 0.35, vol: 0.28, label: 'Scurrying Descent' },
+
+      // 6. Dramatic final chord (G# minor with added tension)
+      { t: 6.3,  notes: ['G#1', 'G#2', 'D#3', 'G#3', 'B3', 'D#4', 'G#4'], dur: 2.0, vol: 0.32, label: 'Final G# Minor Chord' }
+    ];
+
+    // Fix F##4 enharmonic to G4 for our parser
+    score.forEach(step => {
+      step.notes = step.notes.map(n => n === 'F##4' ? 'G4' : n);
+    });
+
+    function stopMusic() {
+      isPlaying = false;
+      timeouts.forEach(clearTimeout);
+      timeouts = [];
+      document.getElementById('nowPlaying').textContent = 'Stopped';
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function playMusic() {
+      stopMusic();
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+
+      isPlaying = true;
+      const speed = parseFloat(document.getElementById('tempo').value);
+
+      score.forEach(event => {
+        const delayMs = (event.t / speed) * 1000;
+        const id = setTimeout(() => {
+          if (!isPlaying) return;
+          document.getElementById('nowPlaying').textContent = event.label;
+          event.notes.forEach(note => playPianoNote(note, event.dur / speed, event.vol));
+        }, delayMs);
+        timeouts.push(id);
+      });
+
+      const endDelay = ((score[score.length - 1].t + 2.2) / speed) * 1000;
+      timeouts.push(setTimeout(() => {
+        if (isPlaying) {
+          document.getElementById('nowPlaying').textContent = 'Finished — Press Play to replay';
+          isPlaying = false;
+        }
+      }, endDelay));
+    }
+
+    document.getElementById('playBtn').addEventListener('click', playMusic);
+    document.getElementById('stopBtn').addEventListener('click', stopMusic);
+    document.getElementById('tempo').addEventListener('input', (e) => {
+      document.getElementById('tempoVal').textContent = `${parseFloat(e.target.value).toFixed(1)}x`;
+    });
+  </script>
+</body>
+</html>
